@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vinkælderen</title>
+<meta name="theme-color" content="#5b1426">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vinkælder">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,650&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: varm og rolig, som en vinhandler der kender sine flasker.
+   IDEA: en vinreol set forfra; hver flaske er en cirkel i reolen.
+   PICTURE: reolen i toppen fyldes med flasker i vinens farve.
+   COLOUR and TYPE: bordeaux-bånd, hvidt papir, rosé som accent; Fraunces + Inter.
+   LAYOUT: én kolonne til telefonen; ark der glider op nedefra. */
+:root{color-scheme:light dark;--bg:#fff;--ink:#22141a;--mute:#6f5d63;--line:#ecdfe2;--card:#fbf6f7;--wine:#5b1426;--wine2:#43101d;--rose:#eba7b2;--chip:#f7e3e7}
+@media(prefers-color-scheme:dark){:root{--bg:#140a0d;--ink:#f4e9ec;--mute:#b7a2a8;--line:#33212a;--card:#1d1015;--wine:#4a1020;--wine2:#2a0711;--chip:#3a1a24}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:650;line-height:1.08;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
+.top{background:var(--wine);color:#fbeef1;padding:calc(18px + env(safe-area-inset-top)) max(5vw,16px) 20px}
+.wrap{max-width:820px;margin:0 auto}
+.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:center}
+.head h1{font-size:clamp(32px,6vw,46px)}
+.sum{margin:6px 0 0;color:#e9c9d0}
+.sum b{font-family:Fraunces,serif;font-size:22px;color:#fff}
+#rack{width:100%;height:auto;display:block}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.big{min-height:64px;border:0;border-radius:16px;font-weight:600;font-size:17px;display:flex;align-items:center;justify-content:center;gap:10px;padding:10px}
+.big.in{background:#fbeef1;color:#4a0f1f}.big.out{background:var(--rose);color:#3a0a16}
+.big svg{width:24px;height:24px;flex:none}
+.tabs{display:flex;gap:6px;margin-top:16px}
+.tab{flex:1;min-height:44px;border-radius:12px;border:1px solid #ffffff33;background:transparent;color:#f3dfe4;font-weight:500;padding:4px 8px}
+.tab[aria-selected=true]{background:var(--wine2);border-color:#ffffff66;color:#fff}
+main{padding:18px max(5vw,16px) calc(60px + env(safe-area-inset-bottom))}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.search{flex:1 1 220px;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--card);font-size:16px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
+.chip{flex:none;min-height:38px;border-radius:99px;border:1px solid var(--line);background:transparent;padding:0 14px;font-size:14px;display:flex;align-items:center;gap:6px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px #0002}
+.list{list-style:none;margin:10px 0 0;padding:0}
+.row{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line);cursor:pointer;min-height:64px}
+.row .t{flex:1}.row .n{font-weight:600;line-height:1.25}.row .m{color:var(--mute);font-size:14px}
+.cnt{font-family:Fraunces,serif;font-size:26px;min-width:2ch;text-align:right;white-space:nowrap}
+.cnt small{font:13px Inter,sans-serif;color:var(--mute);margin-left:3px}
+.row.zero{opacity:.55}
+.empty{padding:36px 10px;text-align:center;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.sec{margin-top:28px}.sec h2{font-size:24px;margin-bottom:6px}
+.hist{list-style:none;padding:0;margin:8px 0 0;font-size:14px}
+.hist li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
+.hist .d{white-space:nowrap;color:var(--mute)}
+.btn{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:500}
+.btn.pri{background:var(--wine);border-color:var(--wine);color:#fff}
+.btn.del{color:#c0392b}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:14px}
+.card h3{font-size:20px;margin-bottom:8px}
+.ov{position:fixed;inset:0;background:#0008;display:none;align-items:flex-end;justify-content:center;z-index:9}
+.ov.open{display:flex}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow-y:auto;border-radius:22px 22px 0 0;padding:18px 18px calc(24px + env(safe-area-inset-bottom));animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.sheet{animation:none}}
+.sh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px}
+.sh h2{font-size:26px}
+.x{width:44px;height:44px;border-radius:50%;border:0;background:var(--card);font-size:22px;flex:none}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px 14px;margin:10px 0;font-size:14px}
+.facts div span{display:block;color:var(--mute);font-size:13px}
+.step{display:flex;align-items:center;gap:14px;justify-content:center;margin:16px 0}
+.step button{width:56px;height:56px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:28px}
+.step output{font-family:Fraunces,serif;font-size:44px;min-width:2.2ch;text-align:center}
+.info h3{font-size:19px;margin:18px 0 4px}
+.info p{margin:4px 0 10px}
+.info h4{margin:12px 0 2px;font-size:14px;color:var(--mute);font-weight:600}
+.food{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px;padding:0;list-style:none}
+.food li{background:var(--chip);border-radius:99px;padding:5px 12px;font-size:14px}
+form.f{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+form.f label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+form.f .w{grid-column:1/-1}
+form.f input,form.f select,form.f textarea{min-height:46px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card);font-size:16px;color:var(--ink)}
+.row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.row2 .btn{flex:1 1 140px}
+.busy{display:flex;gap:12px;align-items:center;padding:24px 4px;color:var(--mute)}
+.spin{width:26px;height:26px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--wine);animation:sp 1s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;z-index:20;display:none;max-width:90vw}
+.toast.on{display:block}
+.hide{display:none!important}
+@media(max-width:600px){.head{grid-template-columns:1fr}form.f{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="head">
+    <div><h1>Vinkælderen</h1><p class="sum" id="sum"></p></div>
+    <div><svg id="rack" viewBox="0 0 408 108" role="img" aria-label="Vinreol med flaskerne i kælderen"></svg></div>
+  </div>
+  <div class="acts">
+    <button class="big in" id="bIn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 12h8M12 8v8"/></svg>Sæt flaske ind</button>
+    <button class="big out" id="bOut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 12h8"/></svg>Tag flaske ud</button>
+  </div>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tK" aria-selected="true">Kælderen</button>
+    <button class="tab" role="tab" id="tS" aria-selected="false">Vinguide og mad</button>
+  </div>
+</div></header>
+<input type="file" id="cam" accept="image/*" capture="environment" class="hide">
+<input type="file" id="imp" accept="application/json,.json" class="hide">
+<main class="wrap">
+  <section id="vK">
+    <div class="bar"><input class="search" id="q" type="search" placeholder="Søg efter navn, drue, land…" aria-label="Søg"><button class="btn" id="bNew">+ Tilføj uden skanning</button></div>
+    <div class="chips" id="chips"></div>
+    <ul class="list" id="list"></ul>
+    <div class="sec"><h2>Senest</h2><ul class="hist" id="recent"></ul></div>
+    <div class="sec"><h2>Sikkerhedskopi</h2>
+      <p class="note" style="margin-top:0">Kælderen gemmes kun på denne telefon. Gem en sikkerhedskopi en gang imellem, fx i mail eller iCloud, så intet går tabt, hvis telefonen skiftes.</p>
+      <div class="row2"><button class="btn" id="bExp">Gem sikkerhedskopi</button><button class="btn" id="bImp">Hent sikkerhedskopi</button></div>
+    </div>
+  </section>
+  <section id="vS" class="hide">
+    <div class="card"><h3>Slå en vin, drue eller et område op</h3>
+      <p class="note" style="margin:0 0 10px">Fx Barolo, Rioja, Chablis, Pinot Noir eller portvin.</p>
+      <div class="bar"><input class="search" id="lq" placeholder="Skriv et navn"><button class="btn pri" id="lGo">Slå op</button></div>
+      <div id="lOut"></div>
+    </div>
+    <div class="card"><h3>Hvad skal vi drikke til maden?</h3>
+      <p class="note" style="margin:0 0 10px">Skriv retten, så foreslår appen vine fra jeres egen kælder.</p>
+      <div class="bar"><input class="search" id="mq" placeholder="Fx lammekølle med rosmarin"><button class="btn pri" id="mGo">Find vin</button></div>
+      <div id="mOut"></div>
+    </div>
+  </section>
+</main>
+<div class="ov" id="ov"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="guide.js"></script>
+<script>
+{
+const TYPES={rød:'#8a1733',hvid:'#e0cc6e',rosé:'#f2a7b4',mousserende:'#f3ead0',dessert:'#d0923a',hedvin:'#6e3b21'};
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tcol=t=>TYPES[t]||'#9a8a8f';
+const label=w=>[w.producent,w.aargang,w.region||w.land].filter(Boolean).join(' · ');
+const fmtD=t=>new Date(t).toLocaleDateString('da-DK',{day:'numeric',month:'short'});
+const newId=()=>'v'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const norm=s=>' '+String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/æ/g,'ae').replace(/ø/g,'o').replace(/å/g,'a').replace(/[^a-z0-9]+/g,' ').trim()+' ';
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2800)}
+let wines=[],filter='alle',mode='ind',cur=null;
+
+/* ---------- lagring på telefonen ---------- */
+const LS='vinkaelder-v1';
+try{wines=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){wines=[]}
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+function persist(){try{localStorage.setItem(LS,JSON.stringify(wines))}catch(e){toast('Kunne ikke gemme på telefonen')}}
+function saveWine(w){w.opdateret=Date.now();const i=wines.findIndex(x=>x.id===w.id);if(i<0)wines.push(w);else wines[i]=w;persist();render()}
+function removeWine(id){wines=wines.filter(w=>w.id!==id);persist();render()}
+function change(w,d){
+  const n=Math.max(0,(w.antal||0)+d),diff=n-(w.antal||0);if(!diff)return toast('Der er ingen flasker tilbage');
+  w.hist=[{t:Date.now(),d:diff},...(w.hist||[])].slice(0,30);w.antal=n;saveWine(w);
+  toast(diff>0?`${diff} flaske${diff>1?'r':''} sat ind · ${n} i alt`:`Skål! ${n} tilbage af ${w.navn}`);
+}
+
+/* ---------- vinguide ---------- */
+const G=window.VINGUIDE||[];
+function guideHits(text){const t=norm(text);return G.filter(g=>!g.generel&&g.k.some(k=>t.includes(norm(k))))}
+function guideFor(w){
+  const hits=guideHits([w.navn,w.region,w.druer,w.land].join(' '));
+  const areas=hits.filter(g=>G.indexOf(g)<G.findIndex(x=>x.n==='Cabernet Sauvignon')),grapes=hits.filter(g=>!areas.includes(g));
+  const out=[areas[0],grapes[0]].filter(Boolean);
+  if(!out.length){const gen=G.find(g=>g.generel&&g.t===w.type);if(gen)out.push(gen)}
+  return out;
+}
+function entryHtml(g,title){
+  return`<h3>${esc(title||g.n)}</h3><p>${esc(g.karakter)}</p>${g.smag?`<h4>Smag og duft</h4><p>${esc(g.smag)}</p>`:''}${g.oprindelse?`<h4>Hvor kommer den fra</h4><p>${esc(g.oprindelse)}</p>`:''}${(g.mad||[]).length?`<h4>Passer til</h4><ul class="food">${g.mad.map(m=>`<li>${esc(m)}</li>`).join('')}</ul>`:''}${g.servering?`<h4>Servering</h4><p>${esc(g.servering)}</p>`:''}${g.drikkevindue?`<h4>Hvornår skal den drikkes</h4><p>${esc(g.drikkevindue)}</p>`:''}`;
+}
+function guideHtml(w){
+  const gs=guideFor(w);if(!gs.length)return'';
+  return`<div class="info">${gs.map(g=>entryHtml(g,g.generel?`Om ${g.n.toLowerCase()}`:`Om ${g.n}`)).join('')}<p class="note">${gs[0].generel?'Skriv drue eller område på vinen for en mere præcis beskrivelse. ':''}Beskrivelsen gælder vine af denne slags generelt, ikke netop denne flaske.</p></div>`;
+}
+
+/* ---------- madparring ---------- */
+const FOOD={okse:'bof okse entrecote steak burger roastbeef hakkebof oksesteg tournedos ribeye kod',lam:'lam lamme',vildt:'vildt hjort dadyr vildsvin radyr hare',fjerkrae:'kylling and anden andebryst hone kalkun fasan due perlhone coq',svin:'svin flaesk gris ribbensteg skinke morbrad polse koteletter spareribs',fisk:'fisk torsk laks tun rodspaette sild kuller helleflynder havtaske fiskeretter',skaldyr:'reje rejer hummer osters musling blamuslinger krabbe skaldyr jomfruhummer kammusling',pasta:'pasta pizza lasagne spaghetti tomat tomatsauce risotto',ost:'~ost oste parmesan pecorino manchego',asiat:'thai karry asiatisk sushi kinesisk indisk chili krydret',dessert:'dessert kage chokolade is taerte frugt creme',svampe:'svamp svampe trofel',grill:'grill bbq grillmad grillet',salat:'salat salater gront asparges vegetar aperitif tapas'};
+const FOODK=Object.entries(FOOD).map(([k,v])=>[k,v.split(' ')]);
+function cats(text){const t=norm(text);return new Set(FOODK.filter(([k,ws])=>ws.some(w=>w[0]==='~'?t.includes(w.slice(1)+' '):t.includes(' '+w)||t.includes(w+' '))).map(([k])=>k))}
+function pair(dish){
+  const want=cats(dish),have=wines.filter(w=>w.antal>0);
+  const red=['okse','lam','vildt','grill'].some(c=>want.has(c)),white=['fisk','skaldyr','salat','asiat'].some(c=>want.has(c));
+  return have.map(w=>{const gs=guideFor(w);let s=0;const why=new Set();
+    for(const g of gs)for(const m of g.mad||[]){const c=cats(m);for(const x of c)if(want.has(x)){s+=2;why.add(m)}}
+    if(red&&w.type==='rød')s+=1;if(white&&['hvid','mousserende','rosé'].includes(w.type))s+=1;if(want.has('dessert')&&['dessert','hedvin'].includes(w.type))s+=2;
+    return{w,s,why:[...why].slice(0,3)}}).filter(x=>x.s>0).sort((a,b)=>b.s-a.s||b.w.antal-a.w.antal).slice(0,4);
+}
+
+/* ---------- visning ---------- */
+function drawRack(){
+  const s=$('#rack'),bottles=[];
+  for(const w of wines)for(let i=0;i<(w.antal||0);i++)bottles.push(tcol(w.type));
+  const cols=12,rows=Math.max(3,Math.min(5,Math.ceil(bottles.length/cols))),r=14,gx=32,gy=28,shown=cols*rows;
+  s.setAttribute('viewBox',`0 0 ${cols*gx+24} ${rows*gy+24}`);
+  let h=`<rect x="2" y="2" width="${cols*gx+20}" height="${rows*gy+20}" rx="10" fill="#2a0711" stroke="#ffffff22"/>`;
+  for(let i=0;i<shown;i++){
+    const row=Math.floor(i/cols),cx=22+(i%cols)*gx+(row%2?gx/4:0)-gx/8,cy=22+row*gy,c=bottles[i];
+    h+=c?`<circle cx="${cx}" cy="${cy+1.5}" r="${r}" fill="#0006"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="#1a0f0f"/><circle cx="${cx}" cy="${cy}" r="${r-4}" fill="${c}"/><circle cx="${cx}" cy="${cy}" r="${r-9}" fill="#1a0f0f" opacity=".55"/><path d="M${cx-r+5} ${cy-4}a${r-5} ${r-5} 0 0 1 ${r-6} -${r-7}" stroke="#fff" stroke-opacity=".45" stroke-width="2" fill="none"/>`
+      :`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#ffffff24" stroke-width="1.5"/>`;
+  }
+  if(bottles.length>shown)h+=`<text x="${cols*gx+12}" y="${rows*gy+18}" text-anchor="end" fill="#fff" font-size="13" font-family="Inter">+${bottles.length-shown}</text>`;
+  s.innerHTML=h;
+}
+function render(){
+  const tot=wines.reduce((a,w)=>a+(w.antal||0),0),kinds=wines.filter(w=>w.antal>0).length;
+  $('#sum').innerHTML=wines.length?`<b>${tot}</b> flasker &nbsp;·&nbsp; <b>${kinds}</b> forskellige vine`:'Kælderen er tom. Skan den første flaske.';
+  drawRack();
+  const present=['alle',...Object.keys(TYPES).filter(t=>wines.some(w=>w.type===t))];
+  $('#chips').innerHTML=present.map(t=>`<button class="chip" data-t="${t}" aria-pressed="${filter===t}">${t==='alle'?'Alle':`<span class="dot" style="background:${tcol(t)}"></span>${t[0].toUpperCase()+t.slice(1)}`}</button>`).join('')+(wines.some(w=>!w.antal)?`<button class="chip" data-t="tomme" aria-pressed="${filter==='tomme'}">Drukket op</button>`:'');
+  const q=norm($('#q').value).trim();
+  let ws=wines.filter(w=>filter==='tomme'?!w.antal:(filter==='alle'||w.type===filter)&&w.antal>0);
+  if(q)ws=wines.filter(w=>norm([w.navn,w.producent,w.druer,w.land,w.region,w.aargang,w.placering].join(' ')).includes(q));
+  ws.sort((a,b)=>(b.antal>0)-(a.antal>0)||String(a.navn).localeCompare(b.navn,'da'));
+  $('#list').innerHTML=ws.length?ws.map(w=>`<li class="row${w.antal?'':' zero'}" data-id="${esc(w.id)}" tabindex="0"><span class="dot" style="background:${tcol(w.type)};width:16px;height:16px"></span><div class="t"><div class="n">${esc(w.navn)}</div><div class="m">${esc(label(w))}</div></div><div class="cnt">${esc(w.antal||0)}<small>fl.</small></div></li>`).join(''):`<li class="empty">${wines.length?'Ingen vine passer til søgningen.':'Ingen vine endnu. Tryk på “Sæt flaske ind” og tag et billede af stregkoden.'}</li>`;
+  const ev=wines.flatMap(w=>(w.hist||[]).map(h=>({...h,navn:w.navn}))).sort((a,b)=>b.t-a.t).slice(0,8);
+  $('#recent').innerHTML=ev.length?ev.map(e=>`<li><span>${e.d>0?'Sat ind':'Taget'}: ${esc(e.navn)}${Math.abs(e.d)>1?` (${Math.abs(e.d)})`:''}</span><span class="d">${fmtD(e.t)}</span></li>`).join(''):'<li><span class="d">Intet endnu</span></li>';
+  if(cur&&cur.view==='detail'){const w=wines.find(x=>x.id===cur.id);if(w)showDetail(w,true)}
+}
+
+/* ---------- ark ---------- */
+function open(html,state){cur=state||null;$('#sheet').innerHTML=html;$('#ov').classList.add('open');document.body.style.overflow='hidden'}
+function close(){$('#ov').classList.remove('open');document.body.style.overflow='';cur=null}
+const head=(t,sub)=>`<div class="sh"><div><h2>${t}</h2>${sub?`<div class="note" style="margin-top:4px">${sub}</div>`:''}</div><button class="x" data-a="close" aria-label="Luk">×</button></div>`;
+const busy=t=>`<div class="busy"><div class="spin"></div><span>${t}</span></div>`;
+function facts(w){return`<div class="facts">${[['Type',w.type],['Årgang',w.aargang],['Land',w.land],['Region',w.region],['Druer',w.druer],['Placering',w.placering],['Stregkode',w.stregkode]].filter(f=>f[1]).map(f=>`<div><span>${f[0]}</span>${esc(f[1])}</div>`).join('')}</div>`}
+function showDetail(w,keep){
+  const y=keep?$('#sheet').scrollTop:0;
+  open(`${head(esc(w.navn),esc(label(w)))}<div class="step"><button data-a="minus" aria-label="Tag en flaske">−</button><output>${esc(w.antal||0)}</output><button data-a="plus" aria-label="Sæt en flaske ind">+</button></div><p class="note" style="text-align:center;margin-top:-6px">flasker i kælderen</p>${facts(w)}${w.note?`<p>${esc(w.note)}</p>`:''}${guideHtml(w)}${(w.hist||[]).length?`<h4 style="margin:18px 0 0;font-size:14px;color:var(--mute)">Historik</h4><ul class="hist">${w.hist.slice(0,10).map(h=>`<li><span>${h.d>0?'Sat ind':'Taget'} ${Math.abs(h.d)}</span><span class="d">${fmtD(h.t)}</span></li>`).join('')}</ul>`:''}<div class="row2"><button class="btn" data-a="edit">Ret oplysninger</button><button class="btn del" data-a="askdel">Slet vinen</button></div>`,{view:'detail',id:w.id});
+  $('#sheet').scrollTop=y;
+}
+function showForm(w,title,extra){
+  const f=w||{};
+  open(`${head(title)}${extra||''}<form class="f" id="wf"><label class="w">Navn på vinen<input name="navn" required value="${esc(f.navn)}"></label><label>Producent<input name="producent" value="${esc(f.producent)}"></label><label>Årgang<input name="aargang" inputmode="numeric" value="${esc(f.aargang)}"></label><label>Type<select name="type">${Object.keys(TYPES).map(t=>`<option${f.type===t?' selected':''}>${t}</option>`).join('')}</select></label><label>Antal flasker<input name="antal" type="number" min="0" inputmode="numeric" value="${esc(f.antal??1)}"></label><label>Land<input name="land" value="${esc(f.land)}"></label><label>Region eller område<input name="region" placeholder="Fx Rioja, Bordeaux" value="${esc(f.region)}"></label><label class="w">Druer<input name="druer" placeholder="Fx Tempranillo" value="${esc(f.druer)}"></label><label>Placering i kælderen<input name="placering" placeholder="Fx reol 2, øverst" value="${esc(f.placering)}"></label><label>Stregkode<input name="stregkode" inputmode="numeric" value="${esc(f.stregkode)}"></label><label class="w">Egen note<textarea name="note" rows="2">${esc(f.note)}</textarea></label><div class="row2 w"><button class="btn pri" type="submit">Gem i kælderen</button><button class="btn" type="button" data-a="close">Annuller</button></div></form>`,{view:'form',w:f});
+}
+
+/* ---------- stregkode fra billede ---------- */
+async function toCanvas(file,max=1600){
+  const url=URL.createObjectURL(file);
+  try{const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});
+    const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c}
+  finally{URL.revokeObjectURL(url)}
+}
+let zx=null;
+const loadZx=()=>zx||(zx=new Promise((ok,no)=>{const s=document.createElement('script');s.src='zxing.min.js';s.onload=()=>ok(window.ZXing);s.onerror=no;document.head.appendChild(s)}));
+async function readCode(c){
+  try{if('BarcodeDetector'in window){const r=await new BarcodeDetector().detect(c);if(r[0])return r[0].rawValue}}catch(e){}
+  try{const Z=await loadZx(),h=new Map();h.set(Z.DecodeHintType.TRY_HARDER,true);
+    for(const k of[1,.6]){const cc=k===1?c:Object.assign(document.createElement('canvas'),{width:Math.round(c.width*k),height:Math.round(c.height*k)});if(k!==1)cc.getContext('2d').drawImage(c,0,0,cc.width,cc.height);
+      try{const r=new Z.MultiFormatReader();r.setHints(h);return r.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cc)))).getText()}catch(e){}}
+  }catch(e){}
+  return null;
+}
+async function offLookup(code){
+  try{const ac=new AbortController(),t=setTimeout(()=>ac.abort(),7000);
+    const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_da,brands,countries,categories_tags`,{signal:ac.signal});clearTimeout(t);
+    const j=await r.json();if(j.status!==1||!j.product)return null;const p=j.product,c=(p.categories_tags||[]).join(' ');
+    const type=/red-wine/.test(c)?'rød':/white-wine/.test(c)?'hvid':/rose-wine/.test(c)?'rosé':/sparkling|champagne/.test(c)?'mousserende':/port|fortified/.test(c)?'hedvin':/dessert-wine|sweet-wine/.test(c)?'dessert':undefined;
+    const navn=String(p.product_name_da||p.product_name||'').slice(0,120);if(!navn)return null;
+    return{navn,producent:String(p.brands||'').split(',')[0].slice(0,80),type,land:String(p.countries||'').split(',')[0].slice(0,40)};
+  }catch(e){return null}
+}
+async function scan(file){
+  open(`${head(mode==='ind'?'Sæt flaske ind':'Tag flaske ud')}${busy('Læser stregkoden…')}`,{view:'scan'});
+  let c;try{c=await toCanvas(file)}catch(e){return codeFail(null)}
+  const code=await readCode(c);
+  if(!code)return codeFail();
+  handleCode(code);
+}
+async function handleCode(code){
+  const hit=wines.find(w=>w.stregkode===code);
+  if(hit)return confirmMove(hit);
+  if(mode==='ud')return pickList(wines.filter(w=>w.antal>0),code,'Stregkoden kendes ikke endnu. Vælg flasken, så husker appen stregkoden til næste gang.');
+  open(`${head('Ny vin')}${busy('Slår stregkoden op…')}`,{view:'scan'});
+  const p=await offLookup(code);
+  showForm({...(p||{}),stregkode:code,antal:1},'Ny vin',`<p class="note">${p?'Vinen blev fundet i en åben produktdatabase. Tjek oplysningerne, og skriv gerne drue og område, så vinguiden kan beskrive den.':'Stregkoden er læst. Udfyld oplysningerne første gang. Næste gang genkender appen flasken.'}</p>`);
+}
+function codeFail(){
+  open(`${head('Stregkoden kunne ikke læses')}<p>Prøv igen med billedet taget tæt på stregkoden, i godt lys og uden genskin. Du kan også skrive tallene under stregkoden.</p><form id="cf" class="bar"><input class="search" name="c" inputmode="numeric" placeholder="Tallene under stregkoden"><button class="btn pri">OK</button></form><div class="row2"><button class="btn" data-a="retry">Tag nyt billede</button><button class="btn" data-a="${mode==='ud'?'pickall':'manual'}">${mode==='ud'?'Vælg fra listen':'Tilføj uden stregkode'}</button></div>`,{view:'fail'});
+}
+function confirmMove(w,code){
+  const out=mode==='ud';
+  open(`${head(esc(w.navn),esc(label(w)))}<p>Der er <b>${esc(w.antal||0)}</b> flasker nu.</p><div class="step"><button data-a="qm" aria-label="Færre">−</button><output id="qn">1</output><button data-a="qp" aria-label="Flere">+</button></div><div class="row2"><button class="btn pri" data-a="doMove">${out?'Tag ud':'Sæt ind'}</button><button class="btn" data-a="open">Vis vinen</button></div>`,{view:'move',id:w.id,code});
+}
+function pickList(ws,code,msg){
+  open(`${head('Hvilken vin?')}<p class="note">${esc(msg)}</p><ul class="list">${ws.sort((a,b)=>String(a.navn).localeCompare(b.navn,'da')).map(w=>`<li class="row" data-pick="${esc(w.id)}"><span class="dot" style="background:${tcol(w.type)}"></span><div class="t"><div class="n">${esc(w.navn)}</div><div class="m">${esc(label(w))}</div></div><div class="cnt">${esc(w.antal)}</div></li>`).join('')||'<li class="empty">Der er ingen flasker i kælderen.</li>'}</ul>`,{view:'pick',code});
+}
+
+/* ---------- hændelser ---------- */
+$('#bIn').onclick=()=>{mode='ind';$('#cam').click()};
+$('#bOut').onclick=()=>{mode='ud';$('#cam').click()};
+$('#cam').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)scan(f)};
+$('#bNew').onclick=()=>showForm({antal:1},'Ny vin');
+$('#q').oninput=render;
+$('#chips').onclick=e=>{const b=e.target.closest('.chip');if(b){filter=b.dataset.t;render()}};
+const openRow=e=>{const r=e.target.closest('[data-id]');if(r){const w=wines.find(x=>x.id===r.dataset.id);if(w)showDetail(w)}};
+$('#list').onclick=openRow;$('#list').onkeydown=e=>{if(e.key==='Enter')openRow(e)};
+$('#ov').onclick=e=>{if(e.target.id==='ov')close()};
+document.onkeydown=e=>{if(e.key==='Escape')close()};
+function tab(s){$('#tK').setAttribute('aria-selected',!s);$('#tS').setAttribute('aria-selected',s);$('#vK').classList.toggle('hide',s);$('#vS').classList.toggle('hide',!s)}
+$('#tK').onclick=()=>tab(false);$('#tS').onclick=()=>tab(true);
+
+$('#sheet').addEventListener('submit',e=>{
+  e.preventDefault();
+  if(e.target.id==='cf'){const c=e.target.c.value.replace(/\D/g,'');if(c)handleCode(c);return}
+  const d=Object.fromEntries(new FormData(e.target)),base=cur.w||{};
+  const w={...base,...d,navn:d.navn.trim(),antal:Math.max(0,parseInt(d.antal)||0),id:base.id||newId()};
+  if(!base.id){w.oprettet=Date.now();w.hist=w.antal?[{t:Date.now(),d:w.antal}]:[]}
+  else if(w.antal!==base.antal)w.hist=[{t:Date.now(),d:w.antal-(base.antal||0)},...(base.hist||[])].slice(0,30);
+  saveWine(w);toast(base.id?'Gemt':`${w.navn} er sat i kælderen`);showDetail(w);
+});
+$('#sheet').addEventListener('click',e=>{
+  const p=e.target.closest('[data-pick]');
+  if(p){const w=wines.find(x=>x.id===p.dataset.pick);if(w)confirmMove(w,cur&&cur.code);return}
+  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+  const w=cur&&cur.id&&wines.find(x=>x.id===cur.id);
+  if(a==='close')return close();
+  if(a==='plus'&&w)return change(w,1);
+  if(a==='minus'&&w)return change(w,-1);
+  if(a==='qp'||a==='qm'){const o=$('#qn');o.textContent=Math.max(1,+o.textContent+(a==='qp'?1:-1));return}
+  if(a==='open'&&w)return showDetail(w);
+  if(a==='doMove'&&w){if(cur.code&&!w.stregkode)w.stregkode=cur.code;change(w,(mode==='ud'?-1:1)*+$('#qn').textContent);return close()}
+  if(a==='edit'&&w)return showForm(w,'Ret vinen');
+  if(a==='askdel'){b.outerHTML=`<button class="btn del" data-a="del">Ja, slet ${esc(w.navn)}</button>`;return}
+  if(a==='del'&&w){removeWine(w.id);toast('Slettet');return close()}
+  if(a==='retry'){close();return $('#cam').click()}
+  if(a==='manual')return showForm({antal:1},'Ny vin');
+  if(a==='pickall')return pickList(wines.filter(w=>w.antal>0),null,'Vælg flasken du tager:');
+});
+
+/* ---------- vinguide-fanen ---------- */
+function lookup(){
+  const q=$('#lq').value.trim(),o=$('#lOut');if(!q)return;
+  const hits=guideHits(q);
+  const own=wines.filter(w=>norm([w.navn,w.producent,w.region,w.druer].join(' ')).includes(norm(q).trim()));
+  o.innerHTML=(own.length?`<p class="note">I kælderen: ${own.map(w=>`<a href="#" data-own="${esc(w.id)}">${esc(w.navn)} (${esc(w.antal||0)})</a>`).join(', ')}</p>`:'')+
+    (hits.length?`<div class="info">${hits.slice(0,2).map(g=>entryHtml(g)).join('')}</div>`:`<p class="note">Vinguiden kender ikke "${esc(q)}". Prøv med en drue (fx Merlot) eller et område (fx Toscana, Bordeaux).</p>`);
+}
+$('#lGo').onclick=lookup;$('#lq').onkeydown=e=>{if(e.key==='Enter')lookup()};
+function doPair(){
+  const dish=$('#mq').value.trim(),o=$('#mOut');if(!dish)return;
+  if(!wines.some(w=>w.antal>0)){o.innerHTML='<p class="note">Kælderen er tom, så der er ikke noget at vælge imellem endnu.</p>';return}
+  if(!cats(dish).size){o.innerHTML='<p class="note">Prøv at nævne hovedråvaren, fx okse, lam, kylling, fisk, skaldyr, pasta, ost eller dessert.</p>';return}
+  const r=pair(dish);
+  o.innerHTML=r.length?`<ul class="list">${r.map(x=>`<li class="row" data-own="${esc(x.w.id)}"><span class="dot" style="background:${tcol(x.w.type)}"></span><div class="t"><div class="n">${esc(x.w.navn)}</div><div class="m">${x.why.length?'Passer til: '+esc(x.why.join(', ')):esc(label(x.w))}</div></div><div class="cnt">${esc(x.w.antal)}</div></li>`).join('')}</ul>`:'<p class="note">Ingen af vinene i kælderen er et oplagt match. Skriv drue eller område på vinene, så bliver forslagene bedre.</p>';
+}
+$('#mGo').onclick=doPair;$('#mq').onkeydown=e=>{if(e.key==='Enter')doPair()};
+$('#vS').onclick=e=>{const r=e.target.closest('[data-own]');if(r){e.preventDefault();const w=wines.find(x=>x.id===r.dataset.own);if(w)showDetail(w)}};
+
+/* ---------- sikkerhedskopi ---------- */
+$('#bExp').onclick=async()=>{
+  const name=`vinkaelder-${new Date().toLocaleDateString('sv')}.json`,f=new File([JSON.stringify({version:1,vine:wines},null,1)],name,{type:'application/json'});
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Vinkælderen sikkerhedskopi'});return}}catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+};
+$('#bImp').onclick=()=>$('#imp').click();
+$('#imp').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const j=JSON.parse(await f.text()),v=Array.isArray(j)?j:j.vine;if(!Array.isArray(v))throw 0;
+    open(`${head('Hent sikkerhedskopi')}<p>Filen indeholder ${v.length} vine. Det erstatter det, der er i appen nu (${wines.length} vine).</p><div class="row2"><button class="btn pri" id="impOk">Ja, hent den</button><button class="btn" data-a="close">Annuller</button></div>`);
+    $('#impOk').onclick=()=>{wines=v.filter(w=>w&&w.id&&w.navn).map(w=>({...w,antal:+w.antal||0}));persist();render();close();toast('Sikkerhedskopien er hentet')};
+  }catch(err){toast('Filen kunne ikke læses')}
+};
+
+render();
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
