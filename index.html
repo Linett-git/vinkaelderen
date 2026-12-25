@@ -94,6 +94,10 @@ form.f input,form.f select,form.f textarea{min-height:46px;border:1px solid var(
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;z-index:20;display:none;max-width:90vw}
 .toast.on{display:block}
 .hide{display:none!important}
+.hint{margin:10px 0 0;font-size:14px;color:#f0d3da}
+.th{width:44px;height:58px;object-fit:cover;border-radius:8px;flex:none;background:var(--card);visibility:hidden}.th.on{visibility:visible}
+.bigph{display:block;width:100%;max-height:260px;object-fit:contain;border-radius:14px;background:var(--card);margin-bottom:6px;visibility:hidden}.bigph.on{visibility:visible}
+.ocr{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}.ocr .chip{max-width:100%;white-space:normal;text-align:left;padding:6px 12px;min-height:36px}
 @media(max-width:600px){.head{grid-template-columns:1fr}form.f{grid-template-columns:1fr}}
 </style>
 </head>
@@ -107,6 +111,7 @@ form.f input,form.f select,form.f textarea{min-height:46px;border:1px solid var(
     <button class="big in" id="bIn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 12h8M12 8v8"/></svg>Sæt flaske ind</button>
     <button class="big out" id="bOut"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 12h8"/></svg>Tag flaske ud</button>
   </div>
+  <p class="hint">Tag et billede af stregkoden. Har flasken ingen, så tag et billede af forsiden af etiketten.</p>
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" id="tK" aria-selected="true">Kælderen</button>
     <button class="tab" role="tab" id="tS" aria-selected="false">Vinguide og mad</button>
@@ -223,7 +228,7 @@ function render(){
   let ws=wines.filter(w=>filter==='tomme'?!w.antal:(filter==='alle'||w.type===filter)&&w.antal>0);
   if(q)ws=wines.filter(w=>norm([w.navn,w.producent,w.druer,w.land,w.region,w.aargang,w.placering].join(' ')).includes(q));
   ws.sort((a,b)=>(b.antal>0)-(a.antal>0)||String(a.navn).localeCompare(b.navn,'da'));
-  $('#list').innerHTML=ws.length?ws.map(w=>`<li class="row${w.antal?'':' zero'}" data-id="${esc(w.id)}" tabindex="0"><span class="dot" style="background:${tcol(w.type)};width:16px;height:16px"></span><div class="t"><div class="n">${esc(w.navn)}</div><div class="m">${esc(label(w))}</div></div><div class="cnt">${esc(w.antal||0)}<small>fl.</small></div></li>`).join(''):`<li class="empty">${wines.length?'Ingen vine passer til søgningen.':'Ingen vine endnu. Tryk på “Sæt flaske ind” og tag et billede af stregkoden.'}</li>`;
+  $('#list').innerHTML=ws.length?ws.map(w=>`<li class="row${w.antal?'':' zero'}" data-id="${esc(w.id)}" tabindex="0">${w.foto?thumb(w):`<span class="dot" style="background:${tcol(w.type)};width:16px;height:16px"></span>`}<div class="t"><div class="n">${esc(w.navn)}</div><div class="m">${esc(label(w))}</div></div><div class="cnt">${esc(w.antal||0)}<small>fl.</small></div></li>`).join(''):`<li class="empty">${wines.length?'Ingen vine passer til søgningen.':'Ingen vine endnu. Tryk på “Sæt flaske ind” og tag et billede af flasken.'}</li>`;fillPhotos($('#list'));
   const ev=wines.flatMap(w=>(w.hist||[]).map(h=>({...h,navn:w.navn}))).sort((a,b)=>b.t-a.t).slice(0,8);
   $('#recent').innerHTML=ev.length?ev.map(e=>`<li><span>${e.d>0?'Sat ind':'Taget'}: ${esc(e.navn)}${Math.abs(e.d)>1?` (${Math.abs(e.d)})`:''}</span><span class="d">${fmtD(e.t)}</span></li>`).join(''):'<li><span class="d">Intet endnu</span></li>';
   if(cur&&cur.view==='detail'){const w=wines.find(x=>x.id===cur.id);if(w)showDetail(w,true)}
@@ -237,31 +242,91 @@ const busy=t=>`<div class="busy"><div class="spin"></div><span>${t}</span></div>
 function facts(w){return`<div class="facts">${[['Type',w.type],['Årgang',w.aargang],['Land',w.land],['Region',w.region],['Druer',w.druer],['Placering',w.placering],['Stregkode',w.stregkode]].filter(f=>f[1]).map(f=>`<div><span>${f[0]}</span>${esc(f[1])}</div>`).join('')}</div>`}
 function showDetail(w,keep){
   const y=keep?$('#sheet').scrollTop:0;
-  open(`${head(esc(w.navn),esc(label(w)))}<div class="step"><button data-a="minus" aria-label="Tag en flaske">−</button><output>${esc(w.antal||0)}</output><button data-a="plus" aria-label="Sæt en flaske ind">+</button></div><p class="note" style="text-align:center;margin-top:-6px">flasker i kælderen</p>${facts(w)}${w.note?`<p>${esc(w.note)}</p>`:''}${guideHtml(w)}${(w.hist||[]).length?`<h4 style="margin:18px 0 0;font-size:14px;color:var(--mute)">Historik</h4><ul class="hist">${w.hist.slice(0,10).map(h=>`<li><span>${h.d>0?'Sat ind':'Taget'} ${Math.abs(h.d)}</span><span class="d">${fmtD(h.t)}</span></li>`).join('')}</ul>`:''}<div class="row2"><button class="btn" data-a="edit">Ret oplysninger</button><button class="btn del" data-a="askdel">Slet vinen</button></div>`,{view:'detail',id:w.id});
-  $('#sheet').scrollTop=y;
+  open(`${head(esc(w.navn),esc(label(w)))}${thumb(w,'bigph')}<div class="step"><button data-a="minus" aria-label="Tag en flaske">−</button><output>${esc(w.antal||0)}</output><button data-a="plus" aria-label="Sæt en flaske ind">+</button></div><p class="note" style="text-align:center;margin-top:-6px">flasker i kælderen</p>${facts(w)}${w.note?`<p>${esc(w.note)}</p>`:''}${guideHtml(w)}${(w.hist||[]).length?`<h4 style="margin:18px 0 0;font-size:14px;color:var(--mute)">Historik</h4><ul class="hist">${w.hist.slice(0,10).map(h=>`<li><span>${h.d>0?'Sat ind':'Taget'} ${Math.abs(h.d)}</span><span class="d">${fmtD(h.t)}</span></li>`).join('')}</ul>`:''}<div class="row2"><button class="btn" data-a="edit">Ret oplysninger</button><button class="btn" data-a="photo">${w.foto?'Nyt billede af etiketten':'Tilføj billede af etiketten'}</button><button class="btn del" data-a="askdel">Slet vinen</button></div>`,{view:'detail',id:w.id});
+  fillPhotos($('#sheet'));$('#sheet').scrollTop=y;
 }
 function showForm(w,title,extra){
   const f=w||{};
   open(`${head(title)}${extra||''}<form class="f" id="wf"><label class="w">Navn på vinen<input name="navn" required value="${esc(f.navn)}"></label><label>Producent<input name="producent" value="${esc(f.producent)}"></label><label>Årgang<input name="aargang" inputmode="numeric" value="${esc(f.aargang)}"></label><label>Type<select name="type">${Object.keys(TYPES).map(t=>`<option${f.type===t?' selected':''}>${t}</option>`).join('')}</select></label><label>Antal flasker<input name="antal" type="number" min="0" inputmode="numeric" value="${esc(f.antal??1)}"></label><label>Land<input name="land" value="${esc(f.land)}"></label><label>Region eller område<input name="region" placeholder="Fx Rioja, Bordeaux" value="${esc(f.region)}"></label><label class="w">Druer<input name="druer" placeholder="Fx Tempranillo" value="${esc(f.druer)}"></label><label>Placering i kælderen<input name="placering" placeholder="Fx reol 2, øverst" value="${esc(f.placering)}"></label><label>Stregkode<input name="stregkode" inputmode="numeric" value="${esc(f.stregkode)}"></label><label class="w">Egen note<textarea name="note" rows="2">${esc(f.note)}</textarea></label><div class="row2 w"><button class="btn pri" type="submit">Gem i kælderen</button><button class="btn" type="button" data-a="close">Annuller</button></div></form>`,{view:'form',w:f});
 }
 
+/* ---------- billeder af etiketter (gemmes i telefonens IndexedDB) ---------- */
+const PDB=new Promise(ok=>{try{const r=indexedDB.open('vinkaelder-fotos',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)}catch(e){ok(null)}});
+async function idb(mode,fn){const d=await PDB;if(!d)return null;return new Promise(ok=>{try{const t=d.transaction('f',mode),q=fn(t.objectStore('f'));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>ok(null)}catch(e){ok(null)}})}
+const putPhoto=(id,blob)=>idb('readwrite',st=>st.put(blob,id));
+const delPhoto=id=>idb('readwrite',st=>st.delete(id));
+const photoUrls={};
+async function photoUrl(id){if(photoUrls[id])return photoUrls[id];const b=await idb('readonly',st=>st.get(id));return b?(photoUrls[id]=URL.createObjectURL(b)):null}
+function fillPhotos(root){root.querySelectorAll('img[data-ph]:not([src])').forEach(async im=>{const u=await photoUrl(im.dataset.ph);if(u){im.src=u;im.classList.add('on')}})}
+const thumb=(w,cls='th')=>w.foto?`<img class="${cls}" data-ph="${esc(w.id)}" alt="">`:'';
+function makeThumb(c){const k=360/Math.max(c.width,c.height),t=document.createElement('canvas');t.width=Math.round(c.width*k);t.height=Math.round(c.height*k);t.getContext('2d').drawImage(c,0,0,t.width,t.height);return new Promise(ok=>t.toBlob(ok,'image/jpeg',.75))}
+
 /* ---------- stregkode fra billede ---------- */
-async function toCanvas(file,max=1600){
+async function toCanvas(file,max=2400){
   const url=URL.createObjectURL(file);
   try{const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});
     const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c}
   finally{URL.revokeObjectURL(url)}
 }
+// Laver en udgave af billedet: skaleret, drejet og evt. beskåret omkring midten.
+function variant(src,maxSide,angle,crop){
+  const sw=src.width*crop,sh=src.height*crop,sx=(src.width-sw)/2,sy=(src.height-sh)/2,k=Math.min(1,maxSide/Math.max(sw,sh)),w=sw*k,h=sh*k;
+  const r=angle*Math.PI/180,cs=Math.abs(Math.cos(r)),sn=Math.abs(Math.sin(r)),c=document.createElement('canvas');
+  c.width=Math.round(w*cs+h*sn);c.height=Math.round(w*sn+h*cs);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+  x.translate(c.width/2,c.height/2);x.rotate(r);x.drawImage(src,sx,sy,sw,sh,-w/2,-h/2,w,h);return c;
+}
+const loadScript=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
 let zx=null;
-const loadZx=()=>zx||(zx=new Promise((ok,no)=>{const s=document.createElement('script');s.src='zxing.min.js';s.onload=()=>ok(window.ZXing);s.onerror=no;document.head.appendChild(s)}));
-async function readCode(c){
-  try{if('BarcodeDetector'in window){const r=await new BarcodeDetector().detect(c);if(r[0])return r[0].rawValue}}catch(e){}
-  try{const Z=await loadZx(),h=new Map();h.set(Z.DecodeHintType.TRY_HARDER,true);
-    for(const k of[1,.6]){const cc=k===1?c:Object.assign(document.createElement('canvas'),{width:Math.round(c.width*k),height:Math.round(c.height*k)});if(k!==1)cc.getContext('2d').drawImage(c,0,0,cc.width,cc.height);
-      try{const r=new Z.MultiFormatReader();r.setHints(h);return r.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cc)))).getText()}catch(e){}}
-  }catch(e){}
+const loadZx=()=>zx||(zx=loadScript('zxing.min.js').then(()=>window.ZXing));
+const TRIES=[[1600,0,1],[1600,90,1],[1000,0,1],[1000,90,1],[1600,0,.55],[1600,90,.55],[1200,25,1],[1200,-25,1],[1200,65,1],[1200,-65,1],[2400,0,1],[2400,90,1],[1600,0,.35],[1600,90,.35],[700,0,1],[700,90,1],[1200,45,1],[1200,-45,1]];
+async function readCode(src){
+  try{if('BarcodeDetector'in window){const r=await new BarcodeDetector().detect(src);if(r[0])return r[0].rawValue}}catch(e){}
+  let Z;try{Z=await loadZx()}catch(e){return null}
+  const h=new Map(),F=Z.BarcodeFormat;h.set(Z.DecodeHintType.TRY_HARDER,true);
+  h.set(Z.DecodeHintType.POSSIBLE_FORMATS,[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128,F.CODE_39,F.ITF].filter(x=>x!==undefined));
+  const rd=new Z.MultiFormatReader();rd.setHints(h);const t0=Date.now();
+  for(const [m,a,cr] of TRIES){
+    if(Date.now()-t0>5000)break;
+    const c=variant(src,m,a,cr),lum=new Z.HTMLCanvasElementLuminanceSource(c);
+    for(const B of[Z.HybridBinarizer,Z.GlobalHistogramBinarizer]){try{return rd.decode(new Z.BinaryBitmap(new B(lum))).getText()}catch(e){}finally{rd.reset()}}
+    await new Promise(r=>setTimeout(r,0));
+  }
   return null;
 }
+
+/* ---------- tekst fra etiketten (læses på telefonen, uden internet-tjeneste) ---------- */
+let ocrW=null,ocrMsg=null;
+function loadOcr(){
+  if(ocrW)return ocrW;
+  const abs=p=>new URL(p,location.href).href;
+  ocrW=loadScript('ocr/tesseract.min.js').then(()=>Tesseract.createWorker(['eng','fra','ita','spa'],1,{workerPath:abs('ocr/worker.min.js'),corePath:abs('ocr/core/'),langPath:abs('ocr/lang'),gzip:true,
+    logger:m=>{if(ocrMsg&&m.progress!==undefined&&/loading/.test(m.status))ocrMsg(`Henter tekstlæseren (kun første gang) … ${Math.round(m.progress*100)} %`)}}));
+  ocrW.catch(()=>{ocrW=null});return ocrW;
+}
+const JUNK=/(appellation|controlee|contrôlée|controllata|garantita|denominacion|mis en bouteille|imbottigliato|embotellado|product of|produce of|produit de|prodotto|contains sulphites|contient|sulfites|solfiti|\b\d+([.,]\d)?\s?%|\bvol\b|\b\d+\s?(ml|cl|l)\b|www\.|\.com|recoltant|bottled by)/i;
+function cleanLine(t){return t.replace(/[|_~^`"“”»«<>{}\[\]\\]/g,' ').replace(/\s+/g,' ').trim()}
+async function readLabel(c){
+  const w=await loadOcr();if(ocrMsg)ocrMsg('Læser teksten på etiketten…');
+  const r=await w.recognize(variant(c,1800,0,1),{},{text:true,blocks:true});
+  const lines=[];
+  for(const b of r.data.blocks||[])for(const p of b.paragraphs||[])for(const l of p.lines||[]){
+    const t=cleanLine(l.text||'');if(t.length<3||!/[a-zà-ÿ]{3}/i.test(t)||(l.confidence??100)<45)continue;
+    lines.push({t,h:(l.bbox.y1-l.bbox.y0)/Math.max(1,t.length>40?2:1)});
+  }
+  const text=lines.map(l=>l.t).join(' ');
+  const yr=((r.data.text||'').match(/\b(19[5-9]\d|20[0-3]\d)\b/)||[])[1]||'';
+  const names=lines.filter(l=>!JUNK.test(l.t)&&!/^\d+$/.test(l.t.replace(/\s/g,''))).sort((a,b)=>b.h-a.h);
+  const prod=names.filter((l,i)=>i>0&&!guideHits(l.t).length);
+  const hits=guideHits(text),area=hits.find(g=>G.indexOf(g)<G.findIndex(x=>x.n==='Cabernet Sauvignon')),grape=hits.find(g=>g!==area);
+  const nice=t=>t===t.toUpperCase()?t.toLowerCase().replace(/(^|[\s'-])\S/g,m=>m.toUpperCase()):t;
+  return{lines:[...new Set(lines.map(l=>l.t))].slice(0,14),text,guess:{navn:names[0]?nice(names[0].t):'',producent:prod[0]?nice(prod[0].t):'',aargang:yr,region:area?area.n.split(' (')[0]:'',druer:grape?grape.n:'',type:(area||grape||{}).t}};
+}
+function labelScore(w,text){
+  const t=norm(text);let s=0;
+  for(const x of new Set(norm([w.navn,w.producent,w.region].join(' ')).split(' ').filter(x=>x.length>2)))if(t.includes(' '+x+' '))s+=x.length>4?2:1;
+  if(w.aargang&&t.includes(' '+w.aargang+' '))s+=2;return s;
+}
+
 async function offLookup(code){
   try{const ac=new AbortController(),t=setTimeout(()=>ac.abort(),7000);
     const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_da,brands,countries,categories_tags`,{signal:ac.signal});clearTimeout(t);
@@ -271,12 +336,29 @@ async function offLookup(code){
     return{navn,producent:String(p.brands||'').split(',')[0].slice(0,80),type,land:String(p.countries||'').split(',')[0].slice(0,40)};
   }catch(e){return null}
 }
+let lastPhoto=null;
 async function scan(file){
-  open(`${head(mode==='ind'?'Sæt flaske ind':'Tag flaske ud')}${busy('Læser stregkoden…')}`,{view:'scan'});
-  let c;try{c=await toCanvas(file)}catch(e){return codeFail(null)}
+  const title=mode==='ind'?'Sæt flaske ind':'Tag flaske ud';
+  open(`${head(title)}${busy('Leder efter en stregkode…')}<div class="row2"><button class="btn" data-a="${mode==='ud'?'pickall':'manual'}">${mode==='ud'?'Vælg selv fra listen':'Udfyld selv'}</button></div>`,{view:'scan'});
+  const me=cur;
+  let c;try{c=await toCanvas(file)}catch(e){return codeFail()}
+  lastPhoto=c;
   const code=await readCode(c);
-  if(!code)return codeFail();
-  handleCode(code);
+  if(cur!==me)return;
+  if(code)return handleCode(code);
+  // Ingen stregkode: læs etiketten i stedet
+  ocrMsg=t=>{const sp=cur===me&&$('#sheet .busy span');if(sp)sp.textContent=t};
+  ocrMsg('Ingen stregkode fundet. Læser etiketten i stedet…');
+  let res=null;try{res=await readLabel(c)}catch(e){}
+  ocrMsg=null;if(cur!==me)return;
+  if(mode==='ud'){
+    const ranked=wines.filter(w=>w.antal>0).map(w=>({w,s:res?labelScore(w,res.text):0})).sort((a,b)=>b.s-a.s);
+    if(ranked[0]&&ranked[0].s>=3&&(!ranked[1]||ranked[0].s>=ranked[1].s+2))return confirmMove(ranked[0].w);
+    return pickList(ranked.map(r=>r.w),null,res&&ranked[0]&&ranked[0].s?'Den bedste gæt står øverst. Tryk på flasken du tager:':'Tryk på flasken du tager:',true);
+  }
+  const g=res?res.guess:{};
+  const chips=res&&res.lines.length?`<div class="ocr"><p class="note" style="margin:0 0 6px">Tekst fra etiketten. Tryk i et felt herunder og derefter på en tekst for at sætte den ind:</p>${res.lines.map(l=>`<button type="button" class="chip" data-ocr="${esc(l)}">${esc(l)}</button>`).join('')}</div>`:'';
+  showForm({...g,type:g.type||'rød',antal:1,_foto:1},'Ny vin',`<p class="note">${res&&g.navn?'Appen har læst etiketten og gættet på oplysningerne. Tjek og ret dem, før du gemmer.':'Etiketten kunne ikke læses tydeligt. Skriv navnet selv. Billedet gemmes, så du kan genkende flasken.'}</p>${chips}`);
 }
 async function handleCode(code){
   const hit=wines.find(w=>w.stregkode===code);
@@ -284,7 +366,7 @@ async function handleCode(code){
   if(mode==='ud')return pickList(wines.filter(w=>w.antal>0),code,'Stregkoden kendes ikke endnu. Vælg flasken, så husker appen stregkoden til næste gang.');
   open(`${head('Ny vin')}${busy('Slår stregkoden op…')}`,{view:'scan'});
   const p=await offLookup(code);
-  showForm({...(p||{}),stregkode:code,antal:1},'Ny vin',`<p class="note">${p?'Vinen blev fundet i en åben produktdatabase. Tjek oplysningerne, og skriv gerne drue og område, så vinguiden kan beskrive den.':'Stregkoden er læst. Udfyld oplysningerne første gang. Næste gang genkender appen flasken.'}</p>`);
+  showForm({...(p||{}),stregkode:code,antal:1,_foto:lastPhoto?1:0},'Ny vin',`<p class="note">${p?'Vinen blev fundet i en åben produktdatabase. Tjek oplysningerne, og skriv gerne drue og område, så vinguiden kan beskrive den.':'Stregkoden er læst. Udfyld oplysningerne første gang. Næste gang genkender appen flasken.'}</p>`);
 }
 function codeFail(){
   open(`${head('Stregkoden kunne ikke læses')}<p>Prøv igen med billedet taget tæt på stregkoden, i godt lys og uden genskin. Du kan også skrive tallene under stregkoden.</p><form id="cf" class="bar"><input class="search" name="c" inputmode="numeric" placeholder="Tallene under stregkoden"><button class="btn pri">OK</button></form><div class="row2"><button class="btn" data-a="retry">Tag nyt billede</button><button class="btn" data-a="${mode==='ud'?'pickall':'manual'}">${mode==='ud'?'Vælg fra listen':'Tilføj uden stregkode'}</button></div>`,{view:'fail'});
@@ -293,15 +375,19 @@ function confirmMove(w,code){
   const out=mode==='ud';
   open(`${head(esc(w.navn),esc(label(w)))}<p>Der er <b>${esc(w.antal||0)}</b> flasker nu.</p><div class="step"><button data-a="qm" aria-label="Færre">−</button><output id="qn">1</output><button data-a="qp" aria-label="Flere">+</button></div><div class="row2"><button class="btn pri" data-a="doMove">${out?'Tag ud':'Sæt ind'}</button><button class="btn" data-a="open">Vis vinen</button></div>`,{view:'move',id:w.id,code});
 }
-function pickList(ws,code,msg){
-  open(`${head('Hvilken vin?')}<p class="note">${esc(msg)}</p><ul class="list">${ws.sort((a,b)=>String(a.navn).localeCompare(b.navn,'da')).map(w=>`<li class="row" data-pick="${esc(w.id)}"><span class="dot" style="background:${tcol(w.type)}"></span><div class="t"><div class="n">${esc(w.navn)}</div><div class="m">${esc(label(w))}</div></div><div class="cnt">${esc(w.antal)}</div></li>`).join('')||'<li class="empty">Der er ingen flasker i kælderen.</li>'}</ul>`,{view:'pick',code});
+function pickList(ws,code,msg,keep){
+  if(!keep)ws=ws.sort((a,b)=>String(a.navn).localeCompare(b.navn,'da'));
+  open(`${head('Hvilken vin?')}<p class="note">${esc(msg)}</p><ul class="list">${ws.map(w=>`<li class="row" data-pick="${esc(w.id)}">${w.foto?thumb(w):`<span class="dot" style="background:${tcol(w.type)}"></span>`}<div class="t"><div class="n">${esc(w.navn)}</div><div class="m">${esc(label(w))}</div></div><div class="cnt">${esc(w.antal)}</div></li>`).join('')||'<li class="empty">Der er ingen flasker i kælderen.</li>'}</ul>`,{view:'pick',code});fillPhotos($('#sheet'));
 }
 
 /* ---------- hændelser ---------- */
-$('#bIn').onclick=()=>{mode='ind';$('#cam').click()};
-$('#bOut').onclick=()=>{mode='ud';$('#cam').click()};
-$('#cam').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)scan(f)};
-$('#bNew').onclick=()=>showForm({antal:1},'Ny vin');
+let photoFor=null;
+$('#bIn').onclick=()=>{mode='ind';photoFor=null;$('#cam').click()};
+$('#bOut').onclick=()=>{mode='ud';photoFor=null;$('#cam').click()};
+$('#cam').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  if(photoFor){const id=photoFor;photoFor=null;try{const b=await makeThumb(await toCanvas(f,1200));await putPhoto(id,b);delete photoUrls[id];const w=wines.find(x=>x.id===id);if(w){w.foto=1;saveWine(w)}toast('Billedet er gemt')}catch(err){toast('Billedet kunne ikke gemmes')}return}
+  scan(f)};
+$('#bNew').onclick=()=>{lastPhoto=null;showForm({antal:1},'Ny vin')};
 $('#q').oninput=render;
 $('#chips').onclick=e=>{const b=e.target.closest('.chip');if(b){filter=b.dataset.t;render()}};
 const openRow=e=>{const r=e.target.closest('[data-id]');if(r){const w=wines.find(x=>x.id===r.dataset.id);if(w)showDetail(w)}};
@@ -311,6 +397,9 @@ document.onkeydown=e=>{if(e.key==='Escape')close()};
 function tab(s){$('#tK').setAttribute('aria-selected',!s);$('#tS').setAttribute('aria-selected',s);$('#vK').classList.toggle('hide',s);$('#vS').classList.toggle('hide',!s)}
 $('#tK').onclick=()=>tab(false);$('#tS').onclick=()=>tab(true);
 
+let lastField='navn';
+$('#sheet').addEventListener('focusin',e=>{if(e.target.form&&e.target.form.id==='wf'&&e.target.name)lastField=e.target.name});
+$('#sheet').addEventListener('pointerdown',e=>{if(e.target.closest('[data-ocr]'))e.preventDefault()});
 $('#sheet').addEventListener('submit',e=>{
   e.preventDefault();
   if(e.target.id==='cf'){const c=e.target.c.value.replace(/\D/g,'');if(c)handleCode(c);return}
@@ -318,9 +407,13 @@ $('#sheet').addEventListener('submit',e=>{
   const w={...base,...d,navn:d.navn.trim(),antal:Math.max(0,parseInt(d.antal)||0),id:base.id||newId()};
   if(!base.id){w.oprettet=Date.now();w.hist=w.antal?[{t:Date.now(),d:w.antal}]:[]}
   else if(w.antal!==base.antal)w.hist=[{t:Date.now(),d:w.antal-(base.antal||0)},...(base.hist||[])].slice(0,30);
+  const withPhoto=w._foto&&lastPhoto;delete w._foto;
+  if(withPhoto){w.foto=1;const c=lastPhoto;lastPhoto=null;makeThumb(c).then(b=>b&&putPhoto(w.id,b)).then(()=>{delete photoUrls[w.id];render();if(cur&&cur.id===w.id)showDetail(w,true)})}
   saveWine(w);toast(base.id?'Gemt':`${w.navn} er sat i kælderen`);showDetail(w);
 });
 $('#sheet').addEventListener('click',e=>{
+  const oc=e.target.closest('[data-ocr]');
+  if(oc){const f=$('#wf [name='+lastField+']')||$('#wf [name=navn]');f.value=f.value&&lastField!=='aargang'?f.value+' '+oc.dataset.ocr:oc.dataset.ocr;f.focus();return}
   const p=e.target.closest('[data-pick]');
   if(p){const w=wines.find(x=>x.id===p.dataset.pick);if(w)confirmMove(w,cur&&cur.code);return}
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
@@ -333,9 +426,10 @@ $('#sheet').addEventListener('click',e=>{
   if(a==='doMove'&&w){if(cur.code&&!w.stregkode)w.stregkode=cur.code;change(w,(mode==='ud'?-1:1)*+$('#qn').textContent);return close()}
   if(a==='edit'&&w)return showForm(w,'Ret vinen');
   if(a==='askdel'){b.outerHTML=`<button class="btn del" data-a="del">Ja, slet ${esc(w.navn)}</button>`;return}
-  if(a==='del'&&w){removeWine(w.id);toast('Slettet');return close()}
+  if(a==='del'&&w){removeWine(w.id);delPhoto(w.id);toast('Slettet');return close()}
   if(a==='retry'){close();return $('#cam').click()}
-  if(a==='manual')return showForm({antal:1},'Ny vin');
+  if(a==='manual')return showForm({antal:1,_foto:lastPhoto?1:0},'Ny vin');
+  if(a==='photo'&&w){photoFor=w.id;return $('#cam').click()}
   if(a==='pickall')return pickList(wines.filter(w=>w.antal>0),null,'Vælg flasken du tager:');
 });
 
