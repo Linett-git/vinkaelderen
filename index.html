@@ -163,6 +163,7 @@ let wines=[],filter='alle',mode='ind',cur=null;
 /* ---------- lagring på telefonen ---------- */
 const LS='vinkaelder-v1';
 try{wines=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){wines=[]}
+setTimeout(()=>{let ch=0;for(const w of wines)if(!w.land){const l=landFor(w);if(l){w.land=l;ch=1}}if(ch){persist();render()}},0);
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 function persist(){try{localStorage.setItem(LS,JSON.stringify(wines))}catch(e){toast('Kunne ikke gemme på telefonen')}}
 function saveWine(w){w.opdateret=Date.now();const i=wines.findIndex(x=>x.id===w.id);if(i<0)wines.push(w);else wines[i]=w;persist();render()}
@@ -176,21 +177,34 @@ function change(w,d){
 /* ---------- vinguide ---------- */
 const G=window.VINGUIDE||[];
 function guideHits(text){const t=norm(text);return G.filter(g=>!g.generel&&g.k.some(k=>t.includes(norm(k))))}
+const GRAPE0=G.findIndex(x=>x.n==='Cabernet Sauvignon');
+const isArea=g=>G.indexOf(g)<GRAPE0&&!g.generel;
+// Det længste søgeord, der passer, og om teksten handler om netop det sted (a) eller om et større område.
+function guideMatch(g,t){let k='';for(const x of g.k)if(t.includes(norm(x))&&norm(x).length>norm(k).length)k=x;if(!k)return null;
+  if(!isArea(g))return{g,k,self:true};const nk=norm(k),hit=(g.a||[]).find(n=>nk.includes(norm(n)));return{g,k,self:!!hit,name:hit}}
+function placeName(w,k){const r=String(w.region||'').trim();return r&&norm(r).includes(norm(k))?r:pretty(k)}
 function guideFor(w){
-  const hits=guideHits([w.navn,w.region,w.druer,w.land].join(' '));
-  const areas=hits.filter(g=>G.indexOf(g)<G.findIndex(x=>x.n==='Cabernet Sauvignon')),grapes=hits.filter(g=>!areas.includes(g));
+  const t=norm([w.navn,w.region,w.druer,w.land].join(' '));
+  const ms=G.filter(g=>!g.generel).map(g=>guideMatch(g,t)).filter(Boolean).filter(m=>!w.type||!m.g.t||m.g.t===w.type||!isArea(m.g));
+  const areas=ms.filter(m=>isArea(m.g)).sort((x,y)=>(y.self-x.self)||(G.indexOf(x.g)-G.indexOf(y.g))),grapes=ms.filter(m=>!isArea(m.g));
   const out=[areas[0],grapes[0]].filter(Boolean);
-  if(!out.length){const gen=G.find(g=>g.generel&&g.t===w.type);if(gen)out.push(gen)}
+  if(!out.length){const gen=G.find(g=>g.generel&&g.t===w.type);if(gen)out.push({g:gen,self:true})}
   return out;
 }
-function entryHtml(g,title){
-  return`<h3>${esc(title||g.n)}</h3><p>${esc(g.karakter)}</p>${g.smag?`<h4>Smag og duft</h4><p>${esc(g.smag)}</p>`:''}${g.oprindelse?`<h4>Hvor kommer den fra</h4><p>${esc(g.oprindelse)}</p>`:''}${(g.mad||[]).length?`<h4>Passer til</h4><ul class="food">${g.mad.map(m=>`<li>${esc(m)}</li>`).join('')}</ul>`:''}${g.servering?`<h4>Servering</h4><p>${esc(g.servering)}</p>`:''}${g.drikkevindue?`<h4>Hvornår skal den drikkes</h4><p>${esc(g.drikkevindue)}</p>`:''}`;
+function landFor(w){const a=guideFor({...w,land:'',type:''}).find(m=>isArea(m.g)&&m.g.l);return a?a.g.l:''}
+function entryHtml(g,title,lead){
+  return`<h3>${esc(title||g.n)}</h3>${lead?`<p class="note">${esc(lead)}</p>`:''}<p>${esc(g.karakter)}</p>${g.smag?`<h4>Smag og duft</h4><p>${esc(g.smag)}</p>`:''}${g.oprindelse?`<h4>Hvor kommer den fra</h4><p>${esc(g.oprindelse)}</p>`:''}${(g.mad||[]).length?`<h4>Passer til</h4><ul class="food">${g.mad.map(m=>`<li>${esc(m)}</li>`).join('')}</ul>`:''}${g.servering?`<h4>Servering</h4><p>${esc(g.servering)}</p>`:''}${g.drikkevindue?`<h4>Hvornår skal den drikkes</h4><p>${esc(g.drikkevindue)}</p>`:''}`;
+}
+function matchHtml(m,w){const g=m.g;
+  if(g.generel)return entryHtml(g,`Om ${g.n.toLowerCase()}`);
+  if(m.self)return entryHtml(g,`Om ${g.hv&&m.name?m.name:g.n}`);
+  const p=placeName(w,m.k);
+  return entryHtml(g,`Om området: ${g.n}`,`Appen har ingen særskilt beskrivelse af ${p}. Teksten herunder beskriver ${g.n} generelt, ikke ${p} specifikt.`);
 }
 function guideHtml(w){
-  const gs=guideFor(w);if(!gs.length)return'';
-  return`<div class="info">${gs.map(g=>entryHtml(g,g.generel?`Om ${g.n.toLowerCase()}`:`Om ${g.n}`)).join('')}<p class="note">${gs[0].generel?'Skriv drue eller område på vinen for en mere præcis beskrivelse. ':''}Beskrivelsen gælder vine af denne slags generelt, ikke netop denne flaske.</p></div>`;
+  const ms=guideFor(w);if(!ms.length)return'';
+  return`<div class="info">${ms.map(m=>matchHtml(m,w)).join('')}<p class="note">${ms[0].g.generel?'Skriv drue eller område på vinen for en mere præcis beskrivelse. ':''}Beskrivelsen gælder vine af denne slags generelt, ikke netop denne flaske.</p></div>`;
 }
-
 /* ---------- madparring ---------- */
 const FOOD={okse:'bof okse entrecote steak burger roastbeef hakkebof oksesteg tournedos ribeye kod',lam:'lam lamme',vildt:'vildt hjort dadyr vildsvin radyr hare',fjerkrae:'kylling and anden andebryst hone kalkun fasan due perlhone coq',svin:'svin flaesk gris ribbensteg skinke morbrad polse koteletter spareribs',fisk:'fisk torsk laks tun rodspaette sild kuller helleflynder havtaske fiskeretter',skaldyr:'reje rejer hummer osters musling blamuslinger krabbe skaldyr jomfruhummer kammusling',pasta:'pasta pizza lasagne spaghetti tomat tomatsauce risotto',ost:'~ost oste parmesan pecorino manchego',asiat:'thai karry asiatisk sushi kinesisk indisk chili krydret',dessert:'dessert kage chokolade is taerte frugt creme',svampe:'svamp svampe trofel',grill:'grill bbq grillmad grillet',salat:'salat salater gront asparges vegetar aperitif tapas'};
 const FOODK=Object.entries(FOOD).map(([k,v])=>[k,v.split(' ')]);
@@ -199,7 +213,7 @@ function pair(dish){
   const want=cats(dish),have=wines.filter(w=>w.antal>0);
   const red=['okse','lam','vildt','grill'].some(c=>want.has(c)),white=['fisk','skaldyr','salat','asiat'].some(c=>want.has(c));
   return have.map(w=>{const gs=guideFor(w);let s=0;const why=new Set();
-    for(const g of gs)for(const m of g.mad||[]){const c=cats(m);for(const x of c)if(want.has(x)){s+=2;why.add(m)}}
+    for(const{g}of gs)for(const m of g.mad||[]){const c=cats(m);for(const x of c)if(want.has(x)){s+=2;why.add(m)}}
     if(red&&w.type==='rød')s+=1;if(white&&['hvid','mousserende','rosé'].includes(w.type))s+=1;if(want.has('dessert')&&['dessert','hedvin'].includes(w.type))s+=2;
     return{w,s,why:[...why].slice(0,3)}}).filter(x=>x.s>0).sort((a,b)=>b.s-a.s||b.w.antal-a.w.antal).slice(0,4);
 }
@@ -380,6 +394,7 @@ function interpret(res){
   const area=areaHit(text),grapes=grapeHits(text);
   let land='';for(const[k,re]of Object.entries(LAND))if(re.test(text)){land=k[0].toUpperCase()+k.slice(1);break}
   const region=area?pretty(area.k):'';
+  if(!land&&area&&area.g.l)land=area.g.l;
   const akw=area?norm(area.k).trim().split(' '):[],isRegionOnly=l=>area&&norm(l.t).trim().split(' ').every(w=>w.length<4||GENERIC.has(w)||akw.some(k=>sameWord(w,k))),isGrapeOnly=l=>grapes.length&&norm(l.t).split(' ').filter(Boolean).every(w=>w.length<4||grapes.some(g=>norm(g.k).includes(' '+w+' ')));
   const cands=lines.filter(l=>!JUNK.test(l.raw)&&!PROD.test(l.t)&&(l.raw.match(/,/g)||[]).length<2&&!isRegionOnly(l)&&!isGrapeOnly(l))
     .map(l=>({...l,t:l.t.replace(/\b(19|20)\d\d\b/g,'').replace(/\b\d+\b/g,'').trim()})).filter(l=>l.t.replace(/[^\p{L}]/gu,'').length>=5&&l.words.length<=6&&l.t.split(' ').filter(w=>w.length>=3).length>=1&&l.t.split(' ').length>=2);
@@ -562,7 +577,7 @@ function lookup(){
   const hits=guideHits(q);
   const own=wines.filter(w=>norm([w.navn,w.producent,w.region,w.druer].join(' ')).includes(norm(q).trim()));
   o.innerHTML=(own.length?`<p class="note">I kælderen: ${own.map(w=>`<a href="#" data-own="${esc(w.id)}">${esc(w.navn)} (${esc(w.antal||0)})</a>`).join(', ')}</p>`:'')+
-    (hits.length?`<div class="info">${hits.slice(0,2).map(g=>entryHtml(g)).join('')}</div>`:`<p class="note">Vinguiden kender ikke "${esc(q)}". Prøv med en drue (fx Merlot) eller et område (fx Toscana, Bordeaux).</p>`);
+    (hits.length?`<div class="info">${hits.map(g=>guideMatch(g,norm(q))).sort((x,y)=>(y.self-x.self)).slice(0,2).map(m=>matchHtml(m,{region:q})).join('')}</div>`:`<p class="note">Vinguiden kender ikke "${esc(q)}". Prøv med en drue (fx Merlot) eller et område (fx Toscana, Bordeaux).</p>`);
 }
 $('#lGo').onclick=lookup;$('#lq').onkeydown=e=>{if(e.key==='Enter')lookup()};
 function doPair(){
