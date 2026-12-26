@@ -4,13 +4,13 @@
 //   APP_CODE    en kode, I selv finder på; den skrives ind i appen på hver telefon
 // Valgfri (almindelig variabel): MODEL, fx "claude-haiku-5-5"
 // Fotoet gemmes ikke her. Det sendes til Claude, og svaret sendes tilbage til appen.
-// Version 2
+// Version 3
 
 const ORIGIN_DEFAULT = 'https://linett-git.github.io';
 const PROMPT = `Du ser et foto af en vinetiket (forside eller bagside). Læs kun etiketten på den forreste flaske i midten af billedet. Ignorer andre flasker i baggrunden eller i siderne.
 Svar KUN med ét JSON-objekt, uden forklaring og uden kodeblok. Brug tom streng, hvis du ikke er sikker. Gæt aldrig.
 {"navn":"vinens navn eller cuvée","producent":"producent, domæne eller château","aargang":"årstal med 4 cifre","type":"rød|hvid|rosé|mousserende|dessert|hedvin","land":"land på dansk, fx Frankrig","region":"appellation eller område, fx Vacqueyras","druer":"druer adskilt af komma","ord":"de vigtigste ord på netop denne etiket, adskilt af mellemrum"}
-Regler: Byen i aftapperens adresse er ikke regionen. Standardtekst som "mis en bouteille", "appellation contrôlée" og "non filtré" er aldrig navnet. Appellationen alene er ikke navnet. Har vinen ikke et særskilt navn, så brug producentens navn som navn. Skriv navne med almindelige store og små bogstaver.`;
+Regler: Årgangen kan stå på en lille halsetiket øverst på flasken. Et grundlæggelsesår (fx "fondata", "depuis", "since", "seit", "est.") er aldrig årgangen. Byen i aftapperens adresse er ikke regionen. Standardtekst som "mis en bouteille", "appellation contrôlée" og "non filtré" er aldrig navnet. Appellationen alene er ikke navnet. Har vinen ikke et særskilt navn, så brug producentens navn som navn. Skriv navne med almindelige store og små bogstaver.`;
 const FIELDS = ['navn', 'producent', 'aargang', 'type', 'land', 'region', 'druer', 'ord'];
 const clean = s => String(s || '').replace(/\s+/g, '').toLowerCase();
 
@@ -21,7 +21,7 @@ export default {
     const fail = (msg, status) => Response.json({ error: msg }, { status, headers: cors });
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
     // Tjek uden hemmeligheder: viser kun om de to indstillinger findes.
-    if (req.method === 'GET') return Response.json({ version: 2, CLAUDE_KEY: !!env.CLAUDE_KEY, APP_CODE: !!env.APP_CODE }, { headers: cors });
+    if (req.method === 'GET') return Response.json({ version: 3, CLAUDE_KEY: !!env.CLAUDE_KEY, APP_CODE: !!env.APP_CODE }, { headers: cors });
     if (req.method !== 'POST') return fail('Kun POST', 405);
     const origin = req.headers.get('Origin');
     if (origin && origin !== ORIGIN) return fail('Ikke tilladt', 403);

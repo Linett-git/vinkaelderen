@@ -137,7 +137,7 @@ form.f input,form.f select,form.f textarea{min-height:46px;border:1px solid var(
       <p class="note" style="margin-top:0">Kælderen gemmes kun på denne telefon. Gem en sikkerhedskopi en gang imellem, fx i mail eller iCloud, så intet går tabt, hvis telefonen skiftes.</p>
       <div class="row2"><button class="btn" id="bExp">Gem sikkerhedskopi</button><button class="btn" id="bImp">Hent sikkerhedskopi</button></div>
     </div>
-    <p class="note" style="text-align:center">Version 13 (26. dec.)</p>
+    <p class="note" style="text-align:center">Version 14 (26. dec.)</p>
   </section>
   <section id="vS" class="hide">
     <div class="card"><h3>Slå en vin, drue eller et område op</h3>
@@ -444,8 +444,9 @@ async function readAI(src){
   if(navigator.onLine===false)throw new Error('ingen internetforbindelse');
   // Kun etiketten på flasken i midten (med lidt kant), så flasker i baggrunden ikke kommer med.
   const fb=findLabel(src),W=src.width,H=src.height;let b=fb&&Math.abs((fb.x+fb.w/2)-W/2)<W*.3?fb:{x:W*.2,y:H*.1,w:W*.6,h:H*.8};
-  const mx=b.w*.15,my=b.h*.1;b={x:Math.max(0,b.x-mx),y:Math.max(0,b.y-my),w:Math.min(W,b.x+b.w+mx)-Math.max(0,b.x-mx),h:Math.min(H,b.y+b.h+my)-Math.max(0,b.y-my)};
-  const k=Math.min(1,1400/Math.max(b.w,b.h)),t=document.createElement('canvas');t.width=Math.round(b.w*k);t.height=Math.round(b.h*k);t.getContext('2d').drawImage(src,b.x,b.y,b.w,b.h,0,0,t.width,t.height);
+  // Hele flaskens højde (årgangen står tit på en halsetiket), men kun bredden af etiketten i midten.
+  const mx=b.w*.15;b={x:Math.max(0,b.x-mx),y:0,w:Math.min(W,b.x+b.w+mx)-Math.max(0,b.x-mx),h:H};
+  const k=Math.min(1,2000/Math.max(b.w,b.h)),t=document.createElement('canvas');t.width=Math.round(b.w*k);t.height=Math.round(b.h*k);t.getContext('2d').drawImage(src,b.x,b.y,b.w,b.h,0,0,t.width,t.height);
   const img=t.toDataURL('image/jpeg',.85).split(',')[1];t.width=t.height=0;
   const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),30000);
   // Koden tåler mellemrum og store/små bogstaver: prøv som skrevet, derefter med små bogstaver.
@@ -576,7 +577,7 @@ async function scan(file){
 // Ny vin ud fra etiketten. base = en eksisterende vin, når det er en ny årgang af den.
 let lastOcrErr='';
 function dbgHtml(){const d=ocrDbg;if(!d)return'';
-  return`<details class="ocr" style="margin:8px 0"><summary class="note" style="cursor:pointer">Vis hvad appen læste (til fejlsøgning)</summary><div class="note" style="font-size:12px;line-height:1.4">Version 13 (26. dec.) · ${esc(navigator.userAgent.match(/(iPhone|iPad|Android|Mac|Windows)[^;)]*/)?.[0]||'')}<br>Foto: ${esc(d.photo)} · Etiket: ${esc(d.box||'')} · Tid: ${esc(Math.round((d.ms||0)/100)/10)} s${d.err?`<br><b>Fejl: ${esc(d.err)}</b>`:''}${d.img?`<br><img src="${d.img}" style="max-width:100%;margin:6px 0;border:1px solid #ccc">`:''}<br><b>Brugte linjer:</b> ${esc((d.lines||[]).join(' | ')||'ingen')}${d.passes.map((p,i)=>`<br><b>Gennemløb ${i+1}</b> (${esc(p.size)}, ${esc(p.ms)} ms): ${esc(p.raw.slice(0,25).join(' / ')||'ingen tekst')}`).join('')}</div></details>`}
+  return`<details class="ocr" style="margin:8px 0"><summary class="note" style="cursor:pointer">Vis hvad appen læste (til fejlsøgning)</summary><div class="note" style="font-size:12px;line-height:1.4">Version 14 (26. dec.) · ${esc(navigator.userAgent.match(/(iPhone|iPad|Android|Mac|Windows)[^;)]*/)?.[0]||'')}<br>Foto: ${esc(d.photo)} · Etiket: ${esc(d.box||'')} · Tid: ${esc(Math.round((d.ms||0)/100)/10)} s${d.err?`<br><b>Fejl: ${esc(d.err)}</b>`:''}${d.img?`<br><img src="${d.img}" style="max-width:100%;margin:6px 0;border:1px solid #ccc">`:''}<br><b>Brugte linjer:</b> ${esc((d.lines||[]).join(' | ')||'ingen')}${d.passes.map((p,i)=>`<br><b>Gennemløb ${i+1}</b> (${esc(p.size)}, ${esc(p.ms)} ms): ${esc(p.raw.slice(0,25).join(' / ')||'ingen tekst')}`).join('')}</div></details>`}
 function newFromLabel(g,base){
   g=g||{};const b=base||{};
   const f={navn:b.navn||g.navn||'',producent:b.producent||g.producent||'',region:b.region||g.region||'',land:b.land||g.land||'',druer:b.druer||g.druer||'',type:b.type||g.type||'rød',
