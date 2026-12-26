@@ -429,7 +429,7 @@ async function readLabel(src){
 }
 /* ---------- etiketlæsning med Claude (via jeres egen mellemstation hos Cloudflare) ---------- */
 // Adressen er ikke hemmelig. Koden står kun på telefonen (indtastes under Indstillinger), aldrig i appen eller på GitHub.
-const AI_URL_DEFAULT='';
+const AI_URL_DEFAULT='https://vinkaelder-claude.terapi.workers.dev';
 const AIK='vinkaelder-ai';
 const aiCfg=()=>{try{return JSON.parse(localStorage.getItem(AIK)||'{}')}catch(e){return{}}};
 const aiOn=()=>{const c=aiCfg();return!!((c.url||AI_URL_DEFAULT)&&c.code)};
