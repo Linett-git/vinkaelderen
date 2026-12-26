@@ -130,7 +130,7 @@ form.f input,form.f select,form.f textarea{min-height:46px;border:1px solid var(
       <p class="note" style="margin-top:0">Kælderen gemmes kun på denne telefon. Gem en sikkerhedskopi en gang imellem, fx i mail eller iCloud, så intet går tabt, hvis telefonen skiftes.</p>
       <div class="row2"><button class="btn" id="bExp">Gem sikkerhedskopi</button><button class="btn" id="bImp">Hent sikkerhedskopi</button></div>
     </div>
-    <p class="note" style="text-align:center">Version 8 (26. dec.)</p>
+    <p class="note" style="text-align:center">Version 9 (26. dec.)</p>
   </section>
   <section id="vS" class="hide">
     <div class="card"><h3>Slå en vin, drue eller et område op</h3>
@@ -359,6 +359,9 @@ function sigCorr(a,b){if(!a||!b||a.length!==128||b.length!==128)return 0;const A
 
 const SMALL=new Set(['et','de','des','du','la','le','les','di','del','della','dei','y','e','el','von','am','van','d','l','da','do','dos']);
 const JUNK=/(merci|thank|grazie|gracias|danke|tak til|equipe|équipe|contains|contient|indeholder|bevat|enth|sulfi|solfit|sulphit|product of|produit|produce of|prodotto|made in|hecho en|mis en bouteille|imbottigliato|embotellado|abgef|bottled|\bvol\b|%|\bml\b|\bcl\b|www|\.com|\b\d{5}\b|appellation|controlee|contrôlée|protegee|protégée|origine|denominazione|denominacion|denominación|garantita|vigneron|recoltant|récoltant|viticulteur|proprietaire|propriétaire|\bs\.?c\.?e\.?a\b|\bsarl\b|\bearl\b|\bs\.?a\.?s\b|\bs\.a\.?\b|\btel\b|\btél\b|grillade|viande|fromage|poisson|volaille|gibier|\bgarde\b|\bcave\b|\bvigne\b|accompagne|déguster|deguster|imported|importeret|importør|lot\b|serve|servir|temperatur)/i;
+// Standardtekst på etiketter. Et ord, der er et stykke af et af disse (også afskåret, fx "uteille"), gør linjen uegnet som navn.
+const BOIL=['bouteille','embouteille','propriete','proprietaire','proprietaires','recoltant','recoltants','appellation','controlee','protegee','origine','filtre','sulfites','sulfitter','indeholder','contains','contient','produit','product','vigneron','vignerons','viticulteur','negociant','imbottigliato','embotellado','denominazione','denominacion','garantita','alcool','alcohol','abgefullt','erzeugerabfullung','gutsabfullung'];
+const isBoil=w=>{w=norm(w).trim();return w.length>=4&&BOIL.some(b=>b===w||(w.length>=5&&b.includes(w))||(w.length>=6&&lev(w,b)<=1))};
 const PROD=/\b(domaine|maine|chateau|château|clos|maison|bodegas?|tenuta|cantina|azienda|weingut|quinta|castello|cascina|podere|fattoria|celler|vi[gñ]a|herdade|estate|winery)\b/i;
 const GENERIC=new Set(['domaine','chateau','appellation','origine','protegee','controlee','france','vin','vino','wine','vins','grand','cru','red','rouge','rosso','tinto','blanc','bianco','blanco','white','reserve','reserva','riserva','product','mis','bouteille','contains','sulfites']);
 const LAND={frankrig:/\b(france|francia|frankreich)\b/i,italien:/\b(italy|italia|italie|italien)\b/i,spanien:/\b(spain|espana|españa|espagne|spanien)\b/i,portugal:/\bportugal\b/i,tyskland:/\b(germany|deutschland|allemagne)\b/i,østrig:/\b(austria|osterreich|österreich|autriche)\b/i,chile:/\bchile\b/i,argentina:/\bargentin/i,australien:/\baustralia/i,sydafrika:/\bsouth africa\b/i,usa:/\b(usa|california)\b/i,'new zealand':/\bnew zealand\b/i};
@@ -440,7 +443,7 @@ function interpret(res){
   const region=area?(()=>{const m=guideMatch(area.g,norm(area.k));return m&&m.self&&!area.g.hv?area.g.n:pretty(area.k)})():'';
   if(!land&&area&&area.g.l)land=area.g.l;
   const akw=G.filter(isArea).flatMap(g=>g.k.flatMap(k=>norm(k).trim().split(' '))).filter(w=>w.length>=5).concat(['vaucluse','gironde','provence','rhone','bourgogne','france','italia','espana','toscana','piemonte']),gen=[...GENERIC].filter(w=>w.length>=6),isRegionOnly=l=>norm(l.t).trim().split(' ').every(w=>w.length<4||GENERIC.has(w)||(w.length>=5&&gen.some(k=>sameWord(w,k)))||akw.some(k=>w.length>=5&&sameWord(w,k))),isGrapeOnly=l=>grapes.length&&norm(l.t).split(' ').filter(Boolean).every(w=>w.length<4||grapes.some(g=>norm(g.k).includes(' '+w+' ')));
-  const cands=lines.filter(l=>!JUNK.test(l.raw)&&!ADDR.test(l.raw)&&!PROD.test(l.t)&&(l.raw.match(/,/g)||[]).length<2&&!isRegionOnly(l)&&!isGrapeOnly(l))
+  const cands=lines.filter(l=>!JUNK.test(l.raw)&&!ADDR.test(l.raw)&&!PROD.test(l.t)&&!l.words.some(isBoil)&&(l.raw.match(/,/g)||[]).length<2&&!isRegionOnly(l)&&!isGrapeOnly(l))
     .map(l=>({...l,t:l.t.replace(/\b(19|20)\d\d\b/g,'').replace(/\b\d+\b/g,'').trim()})).filter(l=>l.t.replace(/[^\p{L}]/gu,'').length>=5&&l.words.length<=6&&l.t.split(' ').filter(w=>w.length>=3).length>=1&&l.t.split(' ').length>=2);
   const hmax=Math.max(0,...cands.map(l=>l.h));cands.sort((a,b)=>(b.h>=hmax*.7)-(a.h>=hmax*.7)||a.y-b.y);
   let navn=cands[0]?pretty(cands[0].t):'',navnGuess=false;
@@ -449,7 +452,7 @@ function interpret(res){
   const druer=[...new Set(grapes.map(g=>pretty(g.k)))].join(', ');
   const type=(area&&area.g.t)||(grapes[0]&&grapes[0].g.t)||'';
   const ord=[...new Set(lines.flatMap(l=>l.words).map(w=>norm(w).trim()).filter(w=>w.length>=4&&!/^\d+$/.test(w)&&!GENERIC.has(w)))].slice(0,40).join(' ');
-  const chips=[...new Set([...lines.filter(l=>!JUNK.test(l.raw)&&(l.raw.match(/,/g)||[]).length<2).map(l=>pretty(l.t.replace(/\b\d+\b/g,'').replace(/\s+/g,' ').trim())).filter(t=>t.replace(/[^\p{L}]/gu,'').length>=5&&t.split(' ').every(w=>w.length>=3||SMALL.has(w.toLowerCase()))),...years])].slice(0,12);
+  const chips=[...new Set([...lines.filter(l=>!JUNK.test(l.raw)&&!l.words.some(isBoil)&&(l.raw.match(/,/g)||[]).length<2).map(l=>pretty(l.t.replace(/\b\d+\b/g,'').replace(/\s+/g,' ').trim())).filter(t=>t.replace(/[^\p{L}]/gu,'').length>=5&&t.split(' ').every(w=>w.length>=3||SMALL.has(w.toLowerCase()))),...years])].slice(0,12);
   return{navn,navnGuess,producent,aargang:years.length===1?years[0]:'',years,region,land,druer,type,ord,chips,sig:res.sig};
 }
 function labelScore(w,g){
@@ -504,7 +507,7 @@ async function scan(file){
 // Ny vin ud fra etiketten. base = en eksisterende vin, når det er en ny årgang af den.
 let lastOcrErr='';
 function dbgHtml(){const d=ocrDbg;if(!d)return'';
-  return`<details class="ocr" style="margin:8px 0"><summary class="note" style="cursor:pointer">Vis hvad appen læste (til fejlsøgning)</summary><div class="note" style="font-size:12px;line-height:1.4">Version 8 (26. dec.) · ${esc(navigator.userAgent.match(/(iPhone|iPad|Android|Mac|Windows)[^;)]*/)?.[0]||'')}<br>Foto: ${esc(d.photo)} · Etiket: ${esc(d.box||'')} · Tid: ${esc(Math.round((d.ms||0)/100)/10)} s${d.err?`<br><b>Fejl: ${esc(d.err)}</b>`:''}${d.img?`<br><img src="${d.img}" style="max-width:100%;margin:6px 0;border:1px solid #ccc">`:''}<br><b>Brugte linjer:</b> ${esc((d.lines||[]).join(' | ')||'ingen')}${d.passes.map((p,i)=>`<br><b>Gennemløb ${i+1}</b> (${esc(p.size)}, ${esc(p.ms)} ms): ${esc(p.raw.slice(0,25).join(' / ')||'ingen tekst')}`).join('')}</div></details>`}
+  return`<details class="ocr" style="margin:8px 0"><summary class="note" style="cursor:pointer">Vis hvad appen læste (til fejlsøgning)</summary><div class="note" style="font-size:12px;line-height:1.4">Version 9 (26. dec.) · ${esc(navigator.userAgent.match(/(iPhone|iPad|Android|Mac|Windows)[^;)]*/)?.[0]||'')}<br>Foto: ${esc(d.photo)} · Etiket: ${esc(d.box||'')} · Tid: ${esc(Math.round((d.ms||0)/100)/10)} s${d.err?`<br><b>Fejl: ${esc(d.err)}</b>`:''}${d.img?`<br><img src="${d.img}" style="max-width:100%;margin:6px 0;border:1px solid #ccc">`:''}<br><b>Brugte linjer:</b> ${esc((d.lines||[]).join(' | ')||'ingen')}${d.passes.map((p,i)=>`<br><b>Gennemløb ${i+1}</b> (${esc(p.size)}, ${esc(p.ms)} ms): ${esc(p.raw.slice(0,25).join(' / ')||'ingen tekst')}`).join('')}</div></details>`}
 function newFromLabel(g,base){
   g=g||{};const b=base||{};
   const f={navn:b.navn||g.navn||'',producent:b.producent||g.producent||'',region:b.region||g.region||'',land:b.land||g.land||'',druer:b.druer||g.druer||'',type:b.type||g.type||'rød',
