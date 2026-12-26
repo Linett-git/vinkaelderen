@@ -151,7 +151,7 @@ form.f input,form.f select,form.f textarea{min-height:46px;border:1px solid var(
       <p class="note" style="margin-top:0">Kælderen gemmes kun på denne telefon. Gem en sikkerhedskopi en gang imellem, fx i mail eller iCloud, så intet går tabt, hvis telefonen skiftes.</p>
       <div class="row2"><button class="btn" id="bExp">Gem sikkerhedskopi</button><button class="btn" id="bImp">Hent sikkerhedskopi</button></div>
     </div>
-    <p class="note" style="text-align:center">Version 16 (26. dec.)</p>
+    <p class="note" style="text-align:center">Version 17 (26. dec.)</p>
   </section>
   <section id="vS" class="hide">
     <div class="card"><h3>Slå en vin, drue eller et område op</h3>
@@ -281,7 +281,10 @@ function open(html,state){cur=state||null;$('#sheet').innerHTML=html;$('#ov').cl
 function close(){$('#ov').classList.remove('open');document.body.style.overflow='';cur=null}
 const head=(t,sub)=>`<div class="sh"><div><h2>${t}</h2>${sub?`<div class="note" style="margin-top:4px">${sub}</div>`:''}</div><button class="x" data-a="close" aria-label="Luk">×</button></div>`;
 const busy=t=>`<div class="busy"><div class="spin"></div><span>${t}</span></div>`;
-function facts(w){return`<div class="facts">${[['Type',w.type],['Årgang',w.aargang],['Land',w.land],['Region',w.region],['Druer',w.druer],['Placering',w.placering],['Stregkode',w.stregkode]].filter(f=>f[1]).map(f=>`<div><span>${f[0]}</span>${esc(f[1])}</div>`).join('')}</div>`}
+// Pris pr. flaske i kr. Gemmes som tal; dansk skrivemåde (129,95 / 1.299,95) virker.
+function parsePris(v){let t=String(v||'').replace(/kr\.?|\s/gi,'');if(!t)return null;if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');else if(/\.\d{3}$/.test(t))t=t.replace(/\./g,'');const n=parseFloat(t);return isFinite(n)&&n>=0?Math.round(n*100)/100:null}
+function prisTxt(n){return n==null||n===''?'':(+n).toLocaleString('da-DK',{minimumFractionDigits:+n%1?2:0,maximumFractionDigits:2})}
+function facts(w){return`<div class="facts">${[['Type',w.type],['Årgang',w.aargang],['Land',w.land],['Region',w.region],['Druer',w.druer],['Pris pr. flaske',w.pris!=null&&w.pris!==''?prisTxt(w.pris)+' kr.':''],['Placering',w.placering],['Stregkode',w.stregkode]].filter(f=>f[1]).map(f=>`<div><span>${f[0]}</span>${esc(f[1])}</div>`).join('')}</div>`}
 // Egen bedømmelse: 1-6 vinglas. "Fjern bedømmelse" nulstiller.
 const GLASS=(on,i)=>`<svg viewBox="0 0 32 44" width="34" height="46" aria-hidden="true"><defs><clipPath id="gb${i}"><path d="M6 4h20c0 9-1 17-10 19C7 21 6 13 6 4z"/></clipPath></defs>${on?`<rect x="0" y="9" width="32" height="20" fill="#8a1733" clip-path="url(#gb${i})"/>`:''}<path d="M6 4h20c0 9-1 17-10 19C7 21 6 13 6 4zM16 23v14M10 40h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 function rateHtml(w){const n=+w.glas||0;return`<div class="rate" role="group" aria-label="Din bedømmelse"><div class="glasses">${[1,2,3,4,5,6].map(i=>`<button type="button" data-rate="${i}" aria-label="${i} glas" aria-pressed="${i<=n}">${GLASS(i<=n,i)}</button>`).join('')}</div><p class="note" style="margin:2px 0 0;text-align:center">${n?`Din bedømmelse: ${n} af 6 glas · <button type="button" class="linkbtn" data-rate="0">Fjern bedømmelse</button>`:'Ikke bedømt endnu. Tryk på et glas for at give din bedømmelse.'}</p></div>`}
@@ -292,7 +295,7 @@ function showDetail(w,keep){
 }
 function showForm(w,title,extra){
   const f=w||{};
-  open(`${head(title)}${extra||''}<form class="f" id="wf"><label class="w">Navn på vinen<input name="navn" required value="${esc(f.navn)}"></label><label>Producent<input name="producent" value="${esc(f.producent)}"></label><label>Årgang<input name="aargang" inputmode="numeric" value="${esc(f.aargang)}"></label><label>Type<select name="type">${Object.keys(TYPES).map(t=>`<option${f.type===t?' selected':''}>${t}</option>`).join('')}</select></label><label>Antal flasker<input name="antal" type="number" min="0" inputmode="numeric" value="${esc(f.antal??1)}"></label><label>Land<input name="land" value="${esc(f.land)}"></label><label>Region eller område<input name="region" placeholder="Fx Rioja, Bordeaux" value="${esc(f.region)}"></label><label class="w">Druer<input name="druer" placeholder="Fx Tempranillo" value="${esc(f.druer)}"></label><label>Placering i kælderen<input name="placering" placeholder="Fx reol 2, øverst" value="${esc(f.placering)}"></label><label>Stregkode<input name="stregkode" inputmode="numeric" value="${esc(f.stregkode)}"></label><label class="w">Egen note<textarea name="note" rows="2">${esc(f.note)}</textarea></label><div class="row2 w"><button class="btn pri" type="submit">Gem i kælderen</button><button class="btn" type="button" data-a="close">Annuller</button></div></form>`,{view:'form',w:f});
+  open(`${head(title)}${extra||''}<form class="f" id="wf"><label class="w">Navn på vinen<input name="navn" required value="${esc(f.navn)}"></label><label>Producent<input name="producent" value="${esc(f.producent)}"></label><label>Årgang<input name="aargang" inputmode="numeric" value="${esc(f.aargang)}"></label><label>Type<select name="type">${Object.keys(TYPES).map(t=>`<option${f.type===t?' selected':''}>${t}</option>`).join('')}</select></label><label>Antal flasker<input name="antal" type="number" min="0" inputmode="numeric" value="${esc(f.antal??1)}"></label><label>Land<input name="land" value="${esc(f.land)}"></label><label>Region eller område<input name="region" placeholder="Fx Rioja, Bordeaux" value="${esc(f.region)}"></label><label class="w">Druer<input name="druer" placeholder="Fx Tempranillo" value="${esc(f.druer)}"></label><label>Pris pr. flaske (kr.)<input name="pris" inputmode="decimal" autocomplete="off" placeholder="Fx 129,95" pattern=" *[0-9][0-9 .]*([,.][0-9]{1,2})? *([kK][rR].?)? *" title="Skriv prisen som et tal, fx 129,95" value="${esc(prisTxt(f.pris))}"></label><label>Placering i kælderen<input name="placering" placeholder="Fx reol 2, øverst" value="${esc(f.placering)}"></label><label>Stregkode<input name="stregkode" inputmode="numeric" value="${esc(f.stregkode)}"></label><label class="w">Egen note<textarea name="note" rows="2">${esc(f.note)}</textarea></label><div class="row2 w"><button class="btn pri" type="submit">Gem i kælderen</button><button class="btn" type="button" data-a="close">Annuller</button></div></form>`,{view:'form',w:f});
 }
 
 /* ---------- billeder af etiketter (gemmes i telefonens IndexedDB) ---------- */
@@ -599,7 +602,7 @@ async function scan(file){
 // Ny vin ud fra etiketten. base = en eksisterende vin, når det er en ny årgang af den.
 let lastOcrErr='';
 function dbgHtml(){const d=ocrDbg;if(!d)return'';
-  return`<details class="ocr" style="margin:8px 0"><summary class="note" style="cursor:pointer">Vis hvad appen læste (til fejlsøgning)</summary><div class="note" style="font-size:12px;line-height:1.4">Version 16 (26. dec.) · ${esc(navigator.userAgent.match(/(iPhone|iPad|Android|Mac|Windows)[^;)]*/)?.[0]||'')}<br>Foto: ${esc(d.photo)} · Etiket: ${esc(d.box||'')} · Tid: ${esc(Math.round((d.ms||0)/100)/10)} s${d.err?`<br><b>Fejl: ${esc(d.err)}</b>`:''}${d.img?`<br><img src="${d.img}" style="max-width:100%;margin:6px 0;border:1px solid #ccc">`:''}<br><b>Brugte linjer:</b> ${esc((d.lines||[]).join(' | ')||'ingen')}${d.passes.map((p,i)=>`<br><b>Gennemløb ${i+1}</b> (${esc(p.size)}, ${esc(p.ms)} ms): ${esc(p.raw.slice(0,25).join(' / ')||'ingen tekst')}`).join('')}</div></details>`}
+  return`<details class="ocr" style="margin:8px 0"><summary class="note" style="cursor:pointer">Vis hvad appen læste (til fejlsøgning)</summary><div class="note" style="font-size:12px;line-height:1.4">Version 17 (26. dec.) · ${esc(navigator.userAgent.match(/(iPhone|iPad|Android|Mac|Windows)[^;)]*/)?.[0]||'')}<br>Foto: ${esc(d.photo)} · Etiket: ${esc(d.box||'')} · Tid: ${esc(Math.round((d.ms||0)/100)/10)} s${d.err?`<br><b>Fejl: ${esc(d.err)}</b>`:''}${d.img?`<br><img src="${d.img}" style="max-width:100%;margin:6px 0;border:1px solid #ccc">`:''}<br><b>Brugte linjer:</b> ${esc((d.lines||[]).join(' | ')||'ingen')}${d.passes.map((p,i)=>`<br><b>Gennemløb ${i+1}</b> (${esc(p.size)}, ${esc(p.ms)} ms): ${esc(p.raw.slice(0,25).join(' / ')||'ingen tekst')}`).join('')}</div></details>`}
 function newFromLabel(g,base){
   g=g||{};const b=base||{};
   const f={navn:b.navn||g.navn||'',producent:b.producent||g.producent||'',region:b.region||g.region||'',land:b.land||g.land||'',druer:b.druer||g.druer||'',type:b.type||g.type||'rød',
@@ -682,6 +685,7 @@ $('#sheet').addEventListener('submit',e=>{
   if(e.target.id==='cf'){const c=e.target.c.value.replace(/\D/g,'');if(c)handleCode(c);return}
   const d=Object.fromEntries(new FormData(e.target)),base=cur.w||{};
   const w={...base,...d,navn:d.navn.trim(),antal:Math.max(0,parseInt(d.antal)||0),id:base.id||newId()};
+  const pr=parsePris(d.pris);if(pr==null)delete w.pris;else w.pris=pr;
   if(!base.id){w.oprettet=Date.now();w.hist=w.antal?[{t:Date.now(),d:w.antal}]:[]}
   else if(w.antal!==base.antal)w.hist=[{t:Date.now(),d:w.antal-(base.antal||0)},...(base.hist||[])].slice(0,30);
   const withPhoto=w._foto&&lastPhoto;delete w._foto;delete w._typeSet;
