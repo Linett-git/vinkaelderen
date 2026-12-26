@@ -126,6 +126,12 @@ form.f input,form.f select,form.f textarea{min-height:46px;border:1px solid var(
     <div class="chips" id="chips"></div>
     <ul class="list" id="list"></ul>
     <div class="sec"><h2>Senest</h2><ul class="hist" id="recent"></ul></div>
+    <div class="sec"><h2>Etiketlæsning med Claude</h2>
+      <p class="note" style="margin-top:0" id="aiSt"></p>
+      <label class="note" for="aiCode">Kode</label><input id="aiCode" type="password" autocomplete="off" placeholder="Koden fra Linett" style="width:100%;margin:4px 0 8px">
+      <details><summary class="note">Adresse (kun hvis Linett beder om det)</summary><input id="aiUrl" type="url" autocomplete="off" placeholder="https://…workers.dev" style="width:100%;margin:6px 0"></details>
+      <div class="row2"><button class="btn" id="aiSave">Gem</button><button class="btn" id="aiOff">Slå fra</button></div>
+    </div>
     <div class="sec"><h2>Sikkerhedskopi</h2>
       <p class="note" style="margin-top:0">Kælderen gemmes kun på denne telefon. Gem en sikkerhedskopi en gang imellem, fx i mail eller iCloud, så intet går tabt, hvis telefonen skiftes.</p>
       <div class="row2"><button class="btn" id="bExp">Gem sikkerhedskopi</button><button class="btn" id="bImp">Hent sikkerhedskopi</button></div>
@@ -421,6 +427,41 @@ async function readLabel(src){
   await w.setParameters({tessedit_pageseg_mode:'11'});
   const res={lines:stack(lines),sig:signature(src,bx),found:!!bx};ocrDbg.lines=res.lines.map(l=>l.t);ocrDbg.ms=Date.now()-ocrDbg.t0;return res;
 }
+/* ---------- etiketlæsning med Claude (via jeres egen mellemstation hos Cloudflare) ---------- */
+// Adressen er ikke hemmelig. Koden står kun på telefonen (indtastes under Indstillinger), aldrig i appen eller på GitHub.
+const AI_URL_DEFAULT='';
+const AIK='vinkaelder-ai';
+const aiCfg=()=>{try{return JSON.parse(localStorage.getItem(AIK)||'{}')}catch(e){return{}}};
+const aiOn=()=>{const c=aiCfg();return!!((c.url||AI_URL_DEFAULT)&&c.code)};
+async function readAI(src){
+  const c=aiCfg(),url=c.url||AI_URL_DEFAULT;if(!url||!c.code)return null;
+  if(navigator.onLine===false)throw new Error('ingen internetforbindelse');
+  const k=Math.min(1,1400/Math.max(src.width,src.height)),t=document.createElement('canvas');t.width=Math.round(src.width*k);t.height=Math.round(src.height*k);t.getContext('2d').drawImage(src,0,0,t.width,t.height);
+  const img=t.toDataURL('image/jpeg',.85).split(',')[1];t.width=t.height=0;
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),30000);
+  let r;try{r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:img,code:c.code}),signal:ctl.signal})}finally{clearTimeout(to)}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||('svar '+r.status));
+  return aiToLabel(j,src);
+}
+const TYPESET=['rød','hvid','rosé','mousserende','dessert','hedvin'];
+function aiToLabel(j,src){
+  const s=k=>String(j[k]||'').trim();
+  let region=s('region');const a=region?areaIn(norm(region),norm(region).trim().split(' ')):null;
+  if(a){const m=guideMatch(a.g,norm(region));if(m&&m.self&&!a.g.hv&&norm(region).includes(norm(a.g.n).trim().split(' ')[0]))region=a.g.n}
+  const yr=(s('aargang').match(/\b(19[5-9]\d|20[0-4]\d)\b/)||[])[1]||'';
+  const navn=s('navn'),producent=s('producent');
+  const ord=[...new Set([navn,producent,region,s('ord')].join(' ').split(/\s+/).map(w=>norm(w).trim()).filter(w=>w.length>=4&&!/^\d+$/.test(w)&&!GENERIC.has(w)))].slice(0,40).join(' ');
+  const bx=findLabel(src);
+  return{navn,navnGuess:false,producent,aargang:yr,years:yr?[yr]:[],region,land:s('land')||(a&&a.g.l)||'',druer:s('druer'),type:TYPESET.includes(s('type'))?s('type'):((a&&a.g.t)||''),ord,chips:[],sig:signature(src,bx),ai:true};
+}
+// Prøver Claude først; uden net eller ved fejl bruges telefonens egen tekstlæsning.
+async function readAny(src){
+  let aiErr='';
+  if(aiOn()){try{if(ocrMsg)ocrMsg('Claude læser etiketten…');ocrDbg={photo:src.width+'×'+src.height,passes:[],t0:Date.now(),box:'Claude'};const g=await readAI(src);if(g){ocrDbg.lines=['navn: '+g.navn,'producent: '+g.producent,'årgang: '+g.aargang,'område: '+g.region,'druer: '+g.druer];ocrDbg.ms=Date.now()-ocrDbg.t0}if(g&&(g.navn||g.producent||g.region))return{g,err:''};aiErr='Claude kunne ikke læse etiketten'}catch(e){aiErr='Claude kunne ikke nås ('+String(e&&e.message||e).slice(0,80)+')'}}
+  try{const g=interpret(await readLabel(src));if(aiErr)g.aiErr=aiErr;return{g,err:''}}catch(e){const err=String(e&&e.message||e).slice(0,120);if(ocrDbg)ocrDbg.err=err;return{g:null,err:(aiErr?aiErr+'. ':'')+err}}
+}
+
 function lev(a,b){if(Math.abs(a.length-b.length)>1)return 9;const d=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]}
 // To læste ord regnes for ens, hvis de deler et stykke på mindst 5 bogstaver, starter ens (4+), eller kun afviger med ét bogstav.
 function sameWord(a,b){if(a===b)return true;const s=a.length<b.length?a:b,l=s===a?b:a;if(s.length>=4&&l.startsWith(s))return true;if(s.length>=5&&lev(a,b)<=1)return true;for(let i=0;i+5<=s.length;i++)if(l.includes(s.substr(i,5)))return true;return false}
@@ -487,7 +528,7 @@ async function scan(file){
   // Ingen stregkode: læs etiketten i stedet
   ocrMsg=t=>{const sp=cur===me&&$('#sheet .busy span');if(sp)sp.textContent=t};
   ocrMsg('Ingen stregkode fundet. Læser etiketten i stedet…');
-  let g=null,ocrErr='';try{g=interpret(await readLabel(c))}catch(e){ocrErr=String(e&&e.message||e).slice(0,120);if(ocrDbg)ocrDbg.err=ocrErr}
+  const rd=await readAny(c);let g=rd.g,ocrErr=rd.err;
   ocrMsg=null;if(cur!==me)return;
   lastLabel=g;lastOcrErr=ocrErr;
   const ranked=g?rankLabel(g,mode==='ud'):[],top=ranked[0];
@@ -513,7 +554,7 @@ function newFromLabel(g,base){
   const f={navn:b.navn||g.navn||'',producent:b.producent||g.producent||'',region:b.region||g.region||'',land:b.land||g.land||'',druer:b.druer||g.druer||'',type:b.type||g.type||'rød',
     aargang:base?(g.aargang&&g.aargang!==b.aargang?g.aargang:''):g.aargang||'',placering:b.placering||'',antal:1,_foto:lastPhoto?1:0,ord:g.ord||b.ord||'',sig:g.sig||b.sig||''};
   const got=g.navn||g.producent||g.region||g.aargang;
-  const note=base?`Ny årgang af ${esc(b.navn)}. Skriv årgangen og antal flasker.`:got?'Appen har læst det, den kunne, fra etiketten. Felter, den ikke var sikker på, står tomme. Tjek og ret, før du gemmer.':(lastOcrErr?`Tekstlæseren kunne ikke køre på telefonen (${esc(lastOcrErr)}). `:'Teksten på etiketten kunne ikke læses sikkert. ')+'Skriv navnet selv. Billedet gemmes, så appen kan genkende flasken næste gang.';
+  const note=base?`Ny årgang af ${esc(b.navn)}. Skriv årgangen og antal flasker.`:g.ai&&got?'Claude har læst etiketten. Tjek at det passer, før du gemmer.':(g.aiErr?esc(g.aiErr)+'. Telefonen har selv læst etiketten. ':'')+(got?'Appen har læst det, den kunne, fra etiketten. Felter, den ikke var sikker på, står tomme. Tjek og ret, før du gemmer.':(lastOcrErr?`Tekstlæseren kunne ikke køre på telefonen (${esc(lastOcrErr)}). `:'Teksten på etiketten kunne ikke læses sikkert. ')+'Skriv navnet selv. Billedet gemmes, så appen kan genkende flasken næste gang.');
   const tip=dbgHtml();
   const chips=(g.chips||[]).length?`<div class="ocr"><p class="note" style="margin:0 0 6px">Tekst fra etiketten. Tryk i et felt og derefter på en tekst for at sætte den ind:</p>${g.chips.map(l=>`<button type="button" class="chip" data-ocr="${esc(l)}">${esc(l)}</button>`).join('')}</div>`:'';
   const backBtn=base?'':`<div class="row2" style="margin-top:4px"><button type="button" class="btn" data-a="back">Tag også et billede af bagsiden</button></div><p class="note" id="backst" style="margin:6px 0 10px">Bagsiden har ofte årgang, druer og producent med tydelig skrift. Det behøver du kun første gang.</p>`;
@@ -526,7 +567,7 @@ async function readBack(file){
   const st=$('#backst'),me=cur;if(!st)return;
   st.innerHTML='<span class="spin" style="display:inline-block;width:16px;height:16px;vertical-align:-3px;margin-right:6px"></span>Læser bagsiden…';
   ocrMsg=t=>{if(cur===me&&$('#backst'))$('#backst').textContent=t};
-  let g=null;try{g=interpret(await readLabel(await toCanvas(file)))}catch(e){if(ocrDbg)ocrDbg.err=String(e&&e.message||e)}
+  let g=null;try{g=(await readAny(await toCanvas(file))).g}catch(e){}
   ocrMsg=null;if(cur!==me||!$('#wf'))return;
   if(!g){$('#backst').textContent='Bagsiden kunne ikke læses. Du kan skrive oplysningerne selv.';return}
   const filled=[];
@@ -641,6 +682,12 @@ function doPair(){
 }
 $('#mGo').onclick=doPair;$('#mq').onkeydown=e=>{if(e.key==='Enter')doPair()};
 $('#vS').onclick=e=>{const r=e.target.closest('[data-own]');if(r){e.preventDefault();const w=wines.find(x=>x.id===r.dataset.own);if(w)showDetail(w)}};
+
+/* ---------- indstilling: Claude ---------- */
+function aiShow(){const c=aiCfg();$('#aiSt').textContent=aiOn()?'Slået til: Claude læser etiketten, når der er internet. Uden internet læser telefonen selv.':'Slået fra: telefonen læser selv etiketten. Skriv koden for at lade Claude læse den.';$('#aiUrl').value=c.url||'';$('#aiCode').value=c.code?'••••••••':''}
+$('#aiSave').onclick=()=>{const c=aiCfg(),code=$('#aiCode').value.trim(),url=$('#aiUrl').value.trim();if(code&&code!=='••••••••')c.code=code;c.url=url;localStorage.setItem(AIK,JSON.stringify(c));aiShow();toast(aiOn()?'Gemt. Claude læser nu etiketterne.':'Gemt')};
+$('#aiOff').onclick=()=>{localStorage.removeItem(AIK);aiShow();toast('Slået fra')};
+aiShow();
 
 /* ---------- sikkerhedskopi ---------- */
 $('#bExp').onclick=async()=>{
