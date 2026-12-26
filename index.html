@@ -130,6 +130,7 @@ form.f input,form.f select,form.f textarea{min-height:46px;border:1px solid var(
       <p class="note" style="margin-top:0">Kælderen gemmes kun på denne telefon. Gem en sikkerhedskopi en gang imellem, fx i mail eller iCloud, så intet går tabt, hvis telefonen skiftes.</p>
       <div class="row2"><button class="btn" id="bExp">Gem sikkerhedskopi</button><button class="btn" id="bImp">Hent sikkerhedskopi</button></div>
     </div>
+    <p class="note" style="text-align:center">Version 8 (26. dec.)</p>
   </section>
   <section id="vS" class="hide">
     <div class="card"><h3>Slå en vin, drue eller et område op</h3>
@@ -378,7 +379,9 @@ function binarize(c,off){const x=c.getContext('2d'),W=c.width,H=c.height,im=x.ge
 async function ocrPass(w,src,bx,max,bin){
   bx=bx||{x:0,y:0,w:src.width,h:src.height};const k=Math.min(max/Math.max(bx.w,bx.h),2),c=document.createElement('canvas');c.width=Math.round(bx.w*k);c.height=Math.round(bx.h*k);
   c.getContext('2d').drawImage(src,bx.x,bx.y,bx.w,bx.h,0,0,c.width,c.height);let img=prepare(c);if(bin)img=binarize(img,bin);
-  const r=await w.recognize(img,{},{blocks:true}),out=[],H=img.height;
+  const t0=Date.now(),r=await w.recognize(img,{},{blocks:true}),out=[],H=img.height;
+  if(ocrDbg){ocrDbg.passes.push({max,bin,ms:Date.now()-t0,size:img.width+'×'+img.height,raw:(r.data.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(p=>(p.lines||[]).map(l=>(l.words||[]).map(x=>x.text+' '+Math.round(x.confidence)).join(' · ')))).filter(Boolean)});if(!ocrDbg.img){const t=document.createElement('canvas'),q=Math.min(1,360/Math.max(img.width,img.height));t.width=img.width*q;t.height=img.height*q;t.getContext('2d').drawImage(img,0,0,t.width,t.height);ocrDbg.img=t.toDataURL('image/jpeg',.7);t.width=t.height=0}}
+  img.width=img.height=0;c.width=c.height=0;
   for(const b of r.data.blocks||[])for(const p of b.paragraphs||[])for(const l of p.lines||[]){
     const all=(l.words||[]).filter(x=>/[\p{L}\d]/u.test(x.text||''));
     // årstal med luft mellem cifrene ("2 0 1 7")
@@ -401,8 +404,10 @@ function stack(lines){
   for(const l of out){if(l.words.length<2)continue;const f=norm(l.words[0]).trim(),hit=PW.find(w=>w.length===f.length+1&&w.endsWith(f));if(hit){const W=l.words[0]===l.words[0].toUpperCase()?hit.toUpperCase():hit[0].toUpperCase()+hit.slice(1);l.words=[W,...l.words.slice(1)];l.t=l.words.join(' ')}}
   return out.map(({y2,stk,...l})=>l);
 }
+let ocrDbg=null;
 async function readLabel(src){
-  const w=await loadOcr(),bx=findLabel(src),passes=[[1600,0],[1600,12],[700,10]];let lines=[];
+  ocrDbg={photo:src.width+'×'+src.height,passes:[],t0:Date.now()};
+  const w=await loadOcr(),bx=findLabel(src);ocrDbg.box=bx?Math.round(bx.w)+'×'+Math.round(bx.h)+' ved '+Math.round(bx.x)+','+Math.round(bx.y):'ikke fundet (hele billedet bruges)';const passes=[[1600,0],[1600,12],[700,10]];let lines=[];
   for(let i=0;i<passes.length;i++){
     if(ocrMsg)ocrMsg(i?`Læser etiketten en gang til, på en anden måde (${i+1} af ${passes.length})…`:'Læser teksten på etiketten…');
     const got=await ocrPass(w,src,bx,...passes[i]),have=new Set(lines.flatMap(l=>l.words.map(x=>norm(x).trim())));
@@ -411,7 +416,7 @@ async function readLabel(src){
     if(lines.flatMap(l=>l.words).filter(x=>x.length>=4).length>=14)break;
   }
   await w.setParameters({tessedit_pageseg_mode:'11'});
-  return{lines:stack(lines),sig:signature(src,bx),found:!!bx};
+  const res={lines:stack(lines),sig:signature(src,bx),found:!!bx};ocrDbg.lines=res.lines.map(l=>l.t);ocrDbg.ms=Date.now()-ocrDbg.t0;return res;
 }
 function lev(a,b){if(Math.abs(a.length-b.length)>1)return 9;const d=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]}
 // To læste ord regnes for ens, hvis de deler et stykke på mindst 5 bogstaver, starter ens (4+), eller kun afviger med ét bogstav.
@@ -479,7 +484,7 @@ async function scan(file){
   // Ingen stregkode: læs etiketten i stedet
   ocrMsg=t=>{const sp=cur===me&&$('#sheet .busy span');if(sp)sp.textContent=t};
   ocrMsg('Ingen stregkode fundet. Læser etiketten i stedet…');
-  let g=null,ocrErr='';try{g=interpret(await readLabel(c))}catch(e){ocrErr=String(e&&e.message||e).slice(0,120)}
+  let g=null,ocrErr='';try{g=interpret(await readLabel(c))}catch(e){ocrErr=String(e&&e.message||e).slice(0,120);if(ocrDbg)ocrDbg.err=ocrErr}
   ocrMsg=null;if(cur!==me)return;
   lastLabel=g;lastOcrErr=ocrErr;
   const ranked=g?rankLabel(g,mode==='ud'):[],top=ranked[0];
@@ -498,13 +503,15 @@ async function scan(file){
 }
 // Ny vin ud fra etiketten. base = en eksisterende vin, når det er en ny årgang af den.
 let lastOcrErr='';
+function dbgHtml(){const d=ocrDbg;if(!d)return'';
+  return`<details class="ocr" style="margin:8px 0"><summary class="note" style="cursor:pointer">Vis hvad appen læste (til fejlsøgning)</summary><div class="note" style="font-size:12px;line-height:1.4">Version 8 (26. dec.) · ${esc(navigator.userAgent.match(/(iPhone|iPad|Android|Mac|Windows)[^;)]*/)?.[0]||'')}<br>Foto: ${esc(d.photo)} · Etiket: ${esc(d.box||'')} · Tid: ${esc(Math.round((d.ms||0)/100)/10)} s${d.err?`<br><b>Fejl: ${esc(d.err)}</b>`:''}${d.img?`<br><img src="${d.img}" style="max-width:100%;margin:6px 0;border:1px solid #ccc">`:''}<br><b>Brugte linjer:</b> ${esc((d.lines||[]).join(' | ')||'ingen')}${d.passes.map((p,i)=>`<br><b>Gennemløb ${i+1}</b> (${esc(p.size)}, ${esc(p.ms)} ms): ${esc(p.raw.slice(0,25).join(' / ')||'ingen tekst')}`).join('')}</div></details>`}
 function newFromLabel(g,base){
   g=g||{};const b=base||{};
   const f={navn:b.navn||g.navn||'',producent:b.producent||g.producent||'',region:b.region||g.region||'',land:b.land||g.land||'',druer:b.druer||g.druer||'',type:b.type||g.type||'rød',
     aargang:base?(g.aargang&&g.aargang!==b.aargang?g.aargang:''):g.aargang||'',placering:b.placering||'',antal:1,_foto:lastPhoto?1:0,ord:g.ord||b.ord||'',sig:g.sig||b.sig||''};
   const got=g.navn||g.producent||g.region||g.aargang;
   const note=base?`Ny årgang af ${esc(b.navn)}. Skriv årgangen og antal flasker.`:got?'Appen har læst det, den kunne, fra etiketten. Felter, den ikke var sikker på, står tomme. Tjek og ret, før du gemmer.':(lastOcrErr?`Tekstlæseren kunne ikke køre på telefonen (${esc(lastOcrErr)}). `:'Teksten på etiketten kunne ikke læses sikkert. ')+'Skriv navnet selv. Billedet gemmes, så appen kan genkende flasken næste gang.';
-  const tip=/iPhone|iPad/.test(navigator.userAgent)?'<p class="note">Tip: Tryk i et felt og hold fingeren nede, og vælg <b>Scan tekst</b>. Så læser iPhonen selv teksten med kameraet.</p>':'';
+  const tip=dbgHtml();
   const chips=(g.chips||[]).length?`<div class="ocr"><p class="note" style="margin:0 0 6px">Tekst fra etiketten. Tryk i et felt og derefter på en tekst for at sætte den ind:</p>${g.chips.map(l=>`<button type="button" class="chip" data-ocr="${esc(l)}">${esc(l)}</button>`).join('')}</div>`:'';
   const backBtn=base?'':`<div class="row2" style="margin-top:4px"><button type="button" class="btn" data-a="back">Tag også et billede af bagsiden</button></div><p class="note" id="backst" style="margin:6px 0 10px">Bagsiden har ofte årgang, druer og producent med tydelig skrift. Det behøver du kun første gang.</p>`;
   const have=!base&&wines.length?'<div class="row2" style="margin-top:0"><button type="button" class="btn" data-a="havepick">Jeg har den allerede: vælg fra listen</button></div>':'';
@@ -516,7 +523,7 @@ async function readBack(file){
   const st=$('#backst'),me=cur;if(!st)return;
   st.innerHTML='<span class="spin" style="display:inline-block;width:16px;height:16px;vertical-align:-3px;margin-right:6px"></span>Læser bagsiden…';
   ocrMsg=t=>{if(cur===me&&$('#backst'))$('#backst').textContent=t};
-  let g=null;try{g=interpret(await readLabel(await toCanvas(file)))}catch(e){}
+  let g=null;try{g=interpret(await readLabel(await toCanvas(file)))}catch(e){if(ocrDbg)ocrDbg.err=String(e&&e.message||e)}
   ocrMsg=null;if(cur!==me||!$('#wf'))return;
   if(!g){$('#backst').textContent='Bagsiden kunne ikke læses. Du kan skrive oplysningerne selv.';return}
   const filled=[];
@@ -525,6 +532,7 @@ async function readBack(file){
     const better=k==='producent'&&i.value&&g[k].length>i.value.length&&norm(g[k]).startsWith(norm(i.value).trimEnd());
     if(!i.value||better||(k==='navn'&&i.dataset.guess)){i.value=g[k];delete i.dataset.guess;filled.push({navn:'navn',producent:'producent',aargang:'årgang',region:'område',land:'land',druer:'druer'}[k])}}
   const ty=$('#wf [name=type]');if(ty&&g.type&&cur.w&&!cur.w._typeSet){ty.value=g.type}
+  document.querySelectorAll('.bdbg').forEach(e=>e.remove());$('#backst').insertAdjacentHTML('afterend',dbgHtml().replace('<details class="ocr"','<details class="ocr bdbg"'));
   $('#backst').textContent=filled.length?`Fra bagsiden: ${filled.join(', ')}. Tjek at det passer.`:'Bagsiden gav ikke flere oplysninger.';
   const oc=$('#ocrchips');if(oc&&(g.chips||[]).length){const old=new Set([...oc.querySelectorAll('[data-ocr]')].map(b=>b.dataset.ocr));
     const add=g.chips.filter(c=>!old.has(c));if(add.length){if(!oc.querySelector('.ocr'))oc.innerHTML='<div class="ocr"><p class="note" style="margin:0 0 6px">Tekst fra etiketten. Tryk i et felt og derefter på en tekst for at sætte den ind:</p></div>';
