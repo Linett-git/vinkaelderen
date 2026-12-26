@@ -135,8 +135,9 @@ form.f input,form.f select,form.f textarea{min-height:46px;border:1px solid var(
 <input type="file" id="imp" accept="application/json,.json" class="hide">
 <main class="wrap">
   <section id="vK">
-    <div class="bar"><input class="search" id="q" type="search" placeholder="Søg efter navn, drue, land… eller fx 5 glas" aria-label="Søg"><button class="btn" id="bNew">+ Tilføj uden skanning</button></div>
+    <div class="bar"><input class="search" id="q" type="search" placeholder="Søg: navn, drue, land, 5 glas, min 200 kr" aria-label="Søg"><button class="btn" id="bNew">+ Tilføj uden skanning</button></div>
     <div class="minrate" id="minrate" hidden></div>
+    <p class="note" id="prisinfo" hidden style="margin:6px 0 0"></p>
     <div class="chips" id="chips"></div>
     <ul class="list" id="list"></ul>
     <div class="sec"><h2>Senest</h2><ul class="hist" id="recent"></ul></div>
@@ -151,7 +152,7 @@ form.f input,form.f select,form.f textarea{min-height:46px;border:1px solid var(
       <p class="note" style="margin-top:0">Kælderen gemmes kun på denne telefon. Gem en sikkerhedskopi en gang imellem, fx i mail eller iCloud, så intet går tabt, hvis telefonen skiftes.</p>
       <div class="row2"><button class="btn" id="bExp">Gem sikkerhedskopi</button><button class="btn" id="bImp">Hent sikkerhedskopi</button></div>
     </div>
-    <p class="note" style="text-align:center">Version 17 (26. dec.)</p>
+    <p class="note" style="text-align:center">Version 18 (26. dec.)</p>
   </section>
   <section id="vS" class="hide">
     <div class="card"><h3>Slå en vin, drue eller et område op</h3>
@@ -263,14 +264,24 @@ function render(){
   $('#chips').innerHTML=present.map(t=>`<button class="chip" data-t="${t}" aria-pressed="${filter===t}">${t==='alle'?'Alle':`<span class="dot" style="background:${tcol(t)}"></span>${t[0].toUpperCase()+t.slice(1)}`}</button>`).join('')+(wines.some(w=>!w.antal)?`<button class="chip" data-t="tomme" aria-pressed="${filter==='tomme'}">Drukket op</button>`:'');
   // "5 glas" (også "min 5 glas", "5+ glas") i søgningen = mindst 5 glas. Et tal alene er stadig fx en årgang.
   let raw=$('#q').value,qmin=0;raw=raw.replace(/\b(?:min(?:dst)?\.?\s*)?([1-6])\s*\+?\s*(?:vin)?glas\b/i,(m,d)=>{qmin=+d;return' '});
+  // Pris i søgningen kræver "kr": "200 kr", "min/over/fra 200 kr", "max/under/højst 200 kr", "100-200 kr".
+  let plo=null,phi=null;const N='(\\d[\\d.]*(?:,\\d{1,2})?)';
+  raw=raw.replace(new RegExp(N+'\\s*(?:-|–|til)\\s*'+N+'\\s*kr\\b\\.?','i'),(m,a,b)=>{plo=parsePris(a);phi=parsePris(b);return' '})
+     .replace(new RegExp('\\b(min(?:dst)?|over|fra|max|maks|højst|under|op til)\\.?\\s*'+N+'\\s*kr\\b\\.?','i'),(m,k,a)=>{const v=parsePris(a);if(/^(max|maks|højst|under|op)/i.test(k))phi=v;else plo=v;return' '})
+     .replace(new RegExp('(?:^|\\s)'+N+'\\s*kr\\b\\.?','i'),(m,a)=>{if(plo==null&&phi==null){plo=phi=parsePris(a);return' '}return m});
+  if(plo!=null&&phi!=null&&plo>phi)[plo,phi]=[phi,plo];
+  const pOn=plo!=null||phi!=null,pTxt=!pOn?'':plo!=null&&phi!=null?(plo===phi?`pris ${prisTxt(plo)} kr.`:`pris ${prisTxt(plo)}-${prisTxt(phi)} kr.`):plo!=null?`pris mindst ${prisTxt(plo)} kr.`:`pris højst ${prisTxt(phi)} kr.`;
   const q=norm(raw).trim(),words=q?q.split(' '):[],mn=Math.max(qmin,minGlas);
   let ws=wines.filter(w=>filter==='tomme'?!w.antal:(filter==='alle'||w.type===filter)&&w.antal>0);
   if(q)ws=wines.filter(w=>{const t=norm([w.navn,w.producent,w.druer,w.land,w.region,w.aargang,w.placering,w.type].join(' '));return words.every(x=>t.includes(x))});
-  if(mn)ws=(q?ws:wines.filter(w=>filter==='tomme'?!w.antal:(filter==='alle'||w.type===filter))).filter(w=>(+w.glas||0)>=mn);
+  if((mn||pOn)&&!q)ws=wines.filter(w=>filter==='tomme'?!w.antal:(filter==='alle'||w.type===filter));
+  if(mn)ws=ws.filter(w=>(+w.glas||0)>=mn);
+  if(pOn)ws=ws.filter(w=>w.pris!=null&&w.pris!==''&&(plo==null||+w.pris>=plo)&&(phi==null||+w.pris<=phi));
+  const pi=$('#prisinfo');pi.hidden=!pOn;pi.innerHTML=pOn?`Viser kun vine med ${pTxt} Vine uden pris er skjult. <button type="button" class="linkbtn" id="prisRyd">Ryd pris</button>`:'';
   const anyRated=wines.some(w=>+w.glas>0),mr=$('#minrate');mr.hidden=!anyRated&&!mn;
   mr.innerHTML=`<span class="lbl">Mindst</span><span class="mini">${[1,2,3,4,5,6].map(i=>`<button type="button" data-min="${i}" aria-label="Mindst ${i} glas" aria-pressed="${i<=mn}">${GLASS(i<=mn,'m'+i)}</button>`).join('')}</span>${mn?`<span class="lbl">${mn} glas</span><button type="button" class="linkbtn" data-min="0">Ryd</button>`:'<span class="lbl">glas</span>'}`;
   ws.sort((a,b)=>(b.antal>0)-(a.antal>0)||String(a.navn).localeCompare(b.navn,'da'));
-  $('#list').innerHTML=ws.length?ws.map(w=>`<li class="row${w.antal?'':' zero'}" data-id="${esc(w.id)}" tabindex="0">${w.foto?thumb(w):`<span class="dot" style="background:${tcol(w.type)};width:16px;height:16px"></span>`}<div class="t"><div class="n">${esc(w.navn)}</div><div class="m">${esc(label(w))}</div></div><div class="cnt">${esc(w.antal||0)}<small>fl.</small></div></li>`).join(''):`<li class="empty">${mn&&!q?`Ingen vine har mindst ${mn} glas endnu. Tryk “Ryd” for at se alle.`:mn?`Ingen vine passer til søgningen med mindst ${mn} glas.`:wines.length?'Ingen vine passer til søgningen.':'Ingen vine endnu. Tryk på “Sæt flaske ind” og tag et billede af flasken.'}</li>`;fillPhotos($('#list'));
+  $('#list').innerHTML=ws.length?ws.map(w=>`<li class="row${w.antal?'':' zero'}" data-id="${esc(w.id)}" tabindex="0">${w.foto?thumb(w):`<span class="dot" style="background:${tcol(w.type)};width:16px;height:16px"></span>`}<div class="t"><div class="n">${esc(w.navn)}</div><div class="m">${esc(label(w))}</div></div><div class="cnt">${esc(w.antal||0)}<small>fl.</small></div></li>`).join(''):`<li class="empty">${pOn?`Ingen vine passer til søgningen med ${pTxt}`:mn&&!q?`Ingen vine har mindst ${mn} glas endnu. Tryk “Ryd” for at se alle.`:mn?`Ingen vine passer til søgningen med mindst ${mn} glas.`:wines.length?'Ingen vine passer til søgningen.':'Ingen vine endnu. Tryk på “Sæt flaske ind” og tag et billede af flasken.'}</li>`;fillPhotos($('#list'));
   const ev=wines.flatMap(w=>(w.hist||[]).map(h=>({...h,navn:w.navn}))).sort((a,b)=>b.t-a.t).slice(0,8);
   $('#recent').innerHTML=ev.length?ev.map(e=>`<li><span>${e.d>0?'Sat ind':'Taget'}: ${esc(e.navn)}${Math.abs(e.d)>1?` (${Math.abs(e.d)})`:''}</span><span class="d">${fmtD(e.t)}</span></li>`).join(''):'<li><span class="d">Intet endnu</span></li>';
   if(cur&&cur.view==='detail'){const w=wines.find(x=>x.id===cur.id);if(w)showDetail(w,true)}
@@ -602,7 +613,7 @@ async function scan(file){
 // Ny vin ud fra etiketten. base = en eksisterende vin, når det er en ny årgang af den.
 let lastOcrErr='';
 function dbgHtml(){const d=ocrDbg;if(!d)return'';
-  return`<details class="ocr" style="margin:8px 0"><summary class="note" style="cursor:pointer">Vis hvad appen læste (til fejlsøgning)</summary><div class="note" style="font-size:12px;line-height:1.4">Version 17 (26. dec.) · ${esc(navigator.userAgent.match(/(iPhone|iPad|Android|Mac|Windows)[^;)]*/)?.[0]||'')}<br>Foto: ${esc(d.photo)} · Etiket: ${esc(d.box||'')} · Tid: ${esc(Math.round((d.ms||0)/100)/10)} s${d.err?`<br><b>Fejl: ${esc(d.err)}</b>`:''}${d.img?`<br><img src="${d.img}" style="max-width:100%;margin:6px 0;border:1px solid #ccc">`:''}<br><b>Brugte linjer:</b> ${esc((d.lines||[]).join(' | ')||'ingen')}${d.passes.map((p,i)=>`<br><b>Gennemløb ${i+1}</b> (${esc(p.size)}, ${esc(p.ms)} ms): ${esc(p.raw.slice(0,25).join(' / ')||'ingen tekst')}`).join('')}</div></details>`}
+  return`<details class="ocr" style="margin:8px 0"><summary class="note" style="cursor:pointer">Vis hvad appen læste (til fejlsøgning)</summary><div class="note" style="font-size:12px;line-height:1.4">Version 18 (26. dec.) · ${esc(navigator.userAgent.match(/(iPhone|iPad|Android|Mac|Windows)[^;)]*/)?.[0]||'')}<br>Foto: ${esc(d.photo)} · Etiket: ${esc(d.box||'')} · Tid: ${esc(Math.round((d.ms||0)/100)/10)} s${d.err?`<br><b>Fejl: ${esc(d.err)}</b>`:''}${d.img?`<br><img src="${d.img}" style="max-width:100%;margin:6px 0;border:1px solid #ccc">`:''}<br><b>Brugte linjer:</b> ${esc((d.lines||[]).join(' | ')||'ingen')}${d.passes.map((p,i)=>`<br><b>Gennemløb ${i+1}</b> (${esc(p.size)}, ${esc(p.ms)} ms): ${esc(p.raw.slice(0,25).join(' / ')||'ingen tekst')}`).join('')}</div></details>`}
 function newFromLabel(g,base){
   g=g||{};const b=base||{};
   const f={navn:b.navn||g.navn||'',producent:b.producent||g.producent||'',region:b.region||g.region||'',land:b.land||g.land||'',druer:b.druer||g.druer||'',type:b.type||g.type||'rød',
@@ -668,6 +679,7 @@ $('#cam').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
   scan(f)};
 $('#bNew').onclick=()=>{lastPhoto=null;showForm({antal:1},'Ny vin')};
 $('#q').oninput=render;
+$('#prisinfo').addEventListener('click',e=>{if(!e.target.closest('#prisRyd'))return;const N='\\d[\\d.]*(?:,\\d{1,2})?';$('#q').value=$('#q').value.replace(new RegExp(N+'\\s*(?:-|–|til)\\s*'+N+'\\s*kr\\b\\.?','i'),' ').replace(new RegExp('\\b(?:min(?:dst)?|over|fra|max|maks|højst|under|op til)\\.?\\s*'+N+'\\s*kr\\b\\.?','i'),' ').replace(new RegExp(N+'\\s*kr\\b\\.?','i'),' ').replace(/\s+/g,' ').trim();render()});
 $('#minrate').addEventListener('click',e=>{const b=e.target.closest('[data-min]');if(!b)return;const n=+b.dataset.min;minGlas=n;if(!n)$('#q').value=$('#q').value.replace(/\b(?:min(?:dst)?\.?\s*)?[1-6]\s*\+?\s*(?:vin)?glas\b/i,'').trim();render()});
 $('#chips').onclick=e=>{const b=e.target.closest('.chip');if(b){filter=b.dataset.t;render()}};
 const openRow=e=>{const r=e.target.closest('[data-id]');if(r){const w=wines.find(x=>x.id===r.dataset.id);if(w)showDetail(w)}};
