@@ -136,7 +136,7 @@ form.f input,form.f select,form.f textarea{min-height:46px;border:1px solid var(
       <p class="note" style="margin-top:0">Kælderen gemmes kun på denne telefon. Gem en sikkerhedskopi en gang imellem, fx i mail eller iCloud, så intet går tabt, hvis telefonen skiftes.</p>
       <div class="row2"><button class="btn" id="bExp">Gem sikkerhedskopi</button><button class="btn" id="bImp">Hent sikkerhedskopi</button></div>
     </div>
-    <p class="note" style="text-align:center">Version 10 (26. dec.)</p>
+    <p class="note" style="text-align:center">Version 11 (26. dec.)</p>
   </section>
   <section id="vS" class="hide">
     <div class="card"><h3>Slå en vin, drue eller et område op</h3>
@@ -170,7 +170,7 @@ let wines=[],filter='alle',mode='ind',cur=null;
 /* ---------- lagring på telefonen ---------- */
 const LS='vinkaelder-v1';
 try{wines=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){wines=[]}
-setTimeout(()=>{let ch=0;for(const w of wines)if(!w.land){const l=landFor(w);if(l){w.land=l;ch=1}}if(ch){persist();render()}},0);
+setTimeout(()=>{let ch=0;if(!localStorage.getItem('vinkaelder-ordrens-1')){for(const w of wines){w.ord=keyWords([w.navn,w.producent,w.region].join(' ')).join(' ');ch=1}localStorage.setItem('vinkaelder-ordrens-1','1')}for(const w of wines)if(!w.land){const l=landFor(w);if(l){w.land=l;ch=1}}if(ch){persist();render()}},0);
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 function persist(){try{localStorage.setItem(LS,JSON.stringify(wines))}catch(e){toast('Kunne ikke gemme på telefonen')}}
 function saveWine(w){w.opdateret=Date.now();const i=wines.findIndex(x=>x.id===w.id);if(i<0)wines.push(w);else wines[i]=w;persist();render()}
@@ -436,7 +436,10 @@ const aiOn=()=>{const c=aiCfg();return!!((c.url||AI_URL_DEFAULT)&&c.code)};
 async function readAI(src){
   const c=aiCfg(),url=c.url||AI_URL_DEFAULT;if(!url||!c.code)return null;
   if(navigator.onLine===false)throw new Error('ingen internetforbindelse');
-  const k=Math.min(1,1400/Math.max(src.width,src.height)),t=document.createElement('canvas');t.width=Math.round(src.width*k);t.height=Math.round(src.height*k);t.getContext('2d').drawImage(src,0,0,t.width,t.height);
+  // Kun etiketten på flasken i midten (med lidt kant), så flasker i baggrunden ikke kommer med.
+  const fb=findLabel(src),W=src.width,H=src.height;let b=fb&&Math.abs((fb.x+fb.w/2)-W/2)<W*.3?fb:{x:W*.2,y:H*.1,w:W*.6,h:H*.8};
+  const mx=b.w*.15,my=b.h*.1;b={x:Math.max(0,b.x-mx),y:Math.max(0,b.y-my),w:Math.min(W,b.x+b.w+mx)-Math.max(0,b.x-mx),h:Math.min(H,b.y+b.h+my)-Math.max(0,b.y-my)};
+  const k=Math.min(1,1400/Math.max(b.w,b.h)),t=document.createElement('canvas');t.width=Math.round(b.w*k);t.height=Math.round(b.h*k);t.getContext('2d').drawImage(src,b.x,b.y,b.w,b.h,0,0,t.width,t.height);
   const img=t.toDataURL('image/jpeg',.85).split(',')[1];t.width=t.height=0;
   const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),30000);
   // Koden tåler mellemrum og store/små bogstaver: prøv som skrevet, derefter med små bogstaver.
@@ -453,7 +456,7 @@ function aiToLabel(j,src){
   if(a){const m=guideMatch(a.g,norm(region));if(m&&m.self&&!a.g.hv&&norm(region).includes(norm(a.g.n).trim().split(' ')[0]))region=a.g.n}
   const yr=(s('aargang').match(/\b(19[5-9]\d|20[0-4]\d)\b/)||[])[1]||'';
   const navn=s('navn'),producent=s('producent');
-  const ord=[...new Set([navn,producent,region,s('ord')].join(' ').split(/\s+/).map(w=>norm(w).trim()).filter(w=>w.length>=4&&!/^\d+$/.test(w)&&!GENERIC.has(w)))].slice(0,40).join(' ');
+  const ord=[...new Set([navn,producent,region].join(' ').split(/\s+/).map(w=>norm(w).trim()).filter(w=>w.length>=4&&!/^\d+$/.test(w)&&!GENERIC.has(w)))].slice(0,40).join(' ');
   const bx=findLabel(src);
   return{navn,navnGuess:false,producent,aargang:yr,years:yr?[yr]:[],region,land:s('land')||(a&&a.g.l)||'',druer:s('druer'),type:TYPESET.includes(s('type'))?s('type'):((a&&a.g.t)||''),ord,chips:[],sig:signature(src,bx),ai:true};
 }
@@ -498,13 +501,25 @@ function interpret(res){
   const chips=[...new Set([...lines.filter(l=>!JUNK.test(l.raw)&&!l.words.some(isBoil)&&(l.raw.match(/,/g)||[]).length<2).map(l=>pretty(l.t.replace(/\b\d+\b/g,'').replace(/\s+/g,' ').trim())).filter(t=>t.replace(/[^\p{L}]/gu,'').length>=5&&t.split(' ').every(w=>w.length>=3||SMALL.has(w.toLowerCase()))),...years])].slice(0,12);
   return{navn,navnGuess,producent,aargang:years.length===1?years[0]:'',years,region,land,druer,type,ord,chips,sig:res.sig};
 }
+const STOPW=new Set(['clos','domaine','chateau','saint','sainte','maison','vignerons','vigneron','cave','caves','cuvee','les','des','del','della','the','and','vins','vin','cellier','famille','freres','fils','selection','reserve','grand','cru']);
+const keyWords=t=>[...new Set(norm(t).trim().split(' ').filter(x=>x.length>=3&&!STOPW.has(x)&&!GENERIC.has(x)&&!SMALL.has(x)))];
+const kwEq=(a,b)=>a===b||(a.length>=5&&b.length>=5&&lev(a,b)<=1);
+// Når Claude har læst: navn og producent skal passe; område hjælper; årgang skelner kun mellem ellers ens vine.
+function aiScore(w,g){
+  const A=keyWords([g.navn,g.producent].join(' ')),B=keyWords([w.navn,w.producent].join(' ')).filter(x=>!keyWords(w.region||'').includes(x)||A.includes(x));
+  const m=A.filter(x=>B.some(y=>kwEq(x,y))).length;if(!m||m<Math.min(A.length,B.length)*.5)return 0;
+  let s=2*m;const ra=norm(g.region).trim(),rb=norm(w.region).trim();if(ra&&rb)s+=ra===rb?1:-2;
+  if(w.aargang&&g.aargang)s+=w.aargang===g.aargang?.5:-.5;return s;
+}
 function labelScore(w,g){
+  if(g.ai)return aiScore(w,g);
   const t=' '+g.ord+' ';let s=0;
   const gw=g.ord.split(' ').filter(Boolean);for(const x of new Set(String(w.ord||'').split(' ').filter(Boolean)))if(gw.some(y=>sameWord(x,y)))s+=2;
   for(const x of new Set(norm([w.navn,w.producent,w.region].join(' ')).split(' ').filter(x=>x.length>3&&!GENERIC.has(x))))if(gw.some(y=>sameWord(x,y)))s+=1;
-  if(w.aargang&&g.aargang)s+=w.aargang===g.aargang?2:-1;
-  const c=sigCorr(w.sig,g.sig);if(c>.85)s+=3;else if(c>.7)s+=1.5;
-  return s;
+  // Uden et eneste fælles ord er det ikke samme vin: billedligheden eller årgangen alene er ikke nok.
+  const c=sigCorr(w.sig,g.sig),sg=c>.85?3:c>.7?1.5:0;if(!s)return Math.min(sg,2);
+  if(w.aargang&&g.aargang)s+=w.aargang===g.aargang?1:-1;
+  return s+sg;
 }
 function rankLabel(g,onlyStock){return wines.filter(w=>!onlyStock||w.antal>0).map(w=>({w,s:labelScore(w,g)})).sort((a,b)=>b.s-a.s||(+b.w.aargang||0)-(+a.w.aargang||0))}
 
@@ -537,6 +552,9 @@ async function scan(file){
   const strong=top&&top.s>=3?ranked.filter(r=>r.s>=Math.max(3,top.s-1.5)):[];
   const rest=ranked.filter(r=>!strong.includes(r)).map(r=>r.w);
   const fam=w=>norm(w.navn+' '+(w.producent||'')).trim();
+  if(g&&g.ai&&g.aargang&&strong.length){const f=fam(strong[0].w),sib=wines.filter(x=>fam(x)===f&&(mode!=='ud'||x.antal>0)),same=sib.filter(x=>x.aargang===g.aargang);
+    if(same.length===1)return confirmMove(same[0]);
+    if(!same.length&&mode==='ind'&&strong.every(r=>fam(r.w)===f))return newFromLabel(g,strong[0].w)}
   if(strong.length===1){const sib=wines.filter(x=>fam(x)===fam(strong[0].w)&&(mode!=='ud'||x.antal>0));if(sib.length>1)return pickList(sib.sort((a,b)=>(+b.aargang||0)-(+a.aargang||0)),null,'Hvilken årgang?',true,mode==='ind')}
   if(mode==='ud'){
     if(strong.length===1)return confirmMove(strong[0].w);
@@ -550,13 +568,13 @@ async function scan(file){
 // Ny vin ud fra etiketten. base = en eksisterende vin, når det er en ny årgang af den.
 let lastOcrErr='';
 function dbgHtml(){const d=ocrDbg;if(!d)return'';
-  return`<details class="ocr" style="margin:8px 0"><summary class="note" style="cursor:pointer">Vis hvad appen læste (til fejlsøgning)</summary><div class="note" style="font-size:12px;line-height:1.4">Version 10 (26. dec.) · ${esc(navigator.userAgent.match(/(iPhone|iPad|Android|Mac|Windows)[^;)]*/)?.[0]||'')}<br>Foto: ${esc(d.photo)} · Etiket: ${esc(d.box||'')} · Tid: ${esc(Math.round((d.ms||0)/100)/10)} s${d.err?`<br><b>Fejl: ${esc(d.err)}</b>`:''}${d.img?`<br><img src="${d.img}" style="max-width:100%;margin:6px 0;border:1px solid #ccc">`:''}<br><b>Brugte linjer:</b> ${esc((d.lines||[]).join(' | ')||'ingen')}${d.passes.map((p,i)=>`<br><b>Gennemløb ${i+1}</b> (${esc(p.size)}, ${esc(p.ms)} ms): ${esc(p.raw.slice(0,25).join(' / ')||'ingen tekst')}`).join('')}</div></details>`}
+  return`<details class="ocr" style="margin:8px 0"><summary class="note" style="cursor:pointer">Vis hvad appen læste (til fejlsøgning)</summary><div class="note" style="font-size:12px;line-height:1.4">Version 11 (26. dec.) · ${esc(navigator.userAgent.match(/(iPhone|iPad|Android|Mac|Windows)[^;)]*/)?.[0]||'')}<br>Foto: ${esc(d.photo)} · Etiket: ${esc(d.box||'')} · Tid: ${esc(Math.round((d.ms||0)/100)/10)} s${d.err?`<br><b>Fejl: ${esc(d.err)}</b>`:''}${d.img?`<br><img src="${d.img}" style="max-width:100%;margin:6px 0;border:1px solid #ccc">`:''}<br><b>Brugte linjer:</b> ${esc((d.lines||[]).join(' | ')||'ingen')}${d.passes.map((p,i)=>`<br><b>Gennemløb ${i+1}</b> (${esc(p.size)}, ${esc(p.ms)} ms): ${esc(p.raw.slice(0,25).join(' / ')||'ingen tekst')}`).join('')}</div></details>`}
 function newFromLabel(g,base){
   g=g||{};const b=base||{};
   const f={navn:b.navn||g.navn||'',producent:b.producent||g.producent||'',region:b.region||g.region||'',land:b.land||g.land||'',druer:b.druer||g.druer||'',type:b.type||g.type||'rød',
     aargang:base?(g.aargang&&g.aargang!==b.aargang?g.aargang:''):g.aargang||'',placering:b.placering||'',antal:1,_foto:lastPhoto?1:0,ord:g.ord||b.ord||'',sig:g.sig||b.sig||''};
   const got=g.navn||g.producent||g.region||g.aargang;
-  const note=base?`Ny årgang af ${esc(b.navn)}. Skriv årgangen og antal flasker.`:g.ai&&got?'Claude har læst etiketten. Tjek at det passer, før du gemmer.':(g.aiErr?esc(g.aiErr)+'. Telefonen har selv læst etiketten. ':'')+(got?'Appen har læst det, den kunne, fra etiketten. Felter, den ikke var sikker på, står tomme. Tjek og ret, før du gemmer.':(lastOcrErr?`Tekstlæseren kunne ikke køre på telefonen (${esc(lastOcrErr)}). `:'Teksten på etiketten kunne ikke læses sikkert. ')+'Skriv navnet selv. Billedet gemmes, så appen kan genkende flasken næste gang.');
+  const note=base?`Ny årgang af ${esc(b.navn)}. ${g.ai?'Claude har læst etiketten. Tjek årgangen':'Skriv årgangen'} og antal flasker.`:g.ai&&got?'Claude har læst etiketten. Tjek at det passer, før du gemmer.':(g.aiErr?esc(g.aiErr)+'. Telefonen har selv læst etiketten. ':!aiOn()?'Claude er ikke slået til, så telefonen har selv læst etiketten. ':'')+(got?'Appen har læst det, den kunne, fra etiketten. Felter, den ikke var sikker på, står tomme. Tjek og ret, før du gemmer.':(lastOcrErr?`Tekstlæseren kunne ikke køre på telefonen (${esc(lastOcrErr)}). `:'Teksten på etiketten kunne ikke læses sikkert. ')+'Skriv navnet selv. Billedet gemmes, så appen kan genkende flasken næste gang.');
   const tip=dbgHtml();
   const chips=(g.chips||[]).length?`<div class="ocr"><p class="note" style="margin:0 0 6px">Tekst fra etiketten. Tryk i et felt og derefter på en tekst for at sætte den ind:</p>${g.chips.map(l=>`<button type="button" class="chip" data-ocr="${esc(l)}">${esc(l)}</button>`).join('')}</div>`:'';
   const backBtn=base?'':`<div class="row2" style="margin-top:4px"><button type="button" class="btn" data-a="back">Tag også et billede af bagsiden</button></div><p class="note" id="backst" style="margin:6px 0 10px">Bagsiden har ofte årgang, druer og producent med tydelig skrift. Det behøver du kun første gang.</p>`;
@@ -595,14 +613,15 @@ async function handleCode(code){
 function codeFail(){
   open(`${head('Stregkoden kunne ikke læses')}<p>Prøv igen med billedet taget tæt på stregkoden, i godt lys og uden genskin. Du kan også skrive tallene under stregkoden.</p><form id="cf" class="bar"><input class="search" name="c" inputmode="numeric" placeholder="Tallene under stregkoden"><button class="btn pri">OK</button></form><div class="row2"><button class="btn" data-a="retry">Tag nyt billede</button><button class="btn" data-a="${mode==='ud'?'pickall':'manual'}">${mode==='ud'?'Vælg fra listen':'Tilføj uden stregkode'}</button></div>`,{view:'fail'});
 }
+function readBy(){const L=lastLabel;if(!L)return'';return`<p class="note" style="margin:4px 0">${L.ai?'Claude har læst etiketten':L.aiErr?esc(L.aiErr)+'. Telefonen har selv læst etiketten':aiOn()?'Telefonen har selv læst etiketten':'Telefonen har læst etiketten (Claude er ikke slået til)'}.</p>`}
 function confirmMove(w,code){
   const out=mode==='ud';
-  open(`${head(esc(w.navn),esc(label(w)))}${thumb(w,'bigph')}<p>Der er <b>${esc(w.antal||0)}</b> flasker nu.</p><p class="note" style="margin:0">Hvor mange ${out?'tager du ud':'sætter du ind'}?</p><div class="step"><button data-a="qm" aria-label="Færre">−</button><input id="qn" type="number" inputmode="numeric" min="1" ${out?`max="${esc(w.antal||0)}"`:''} value="1" aria-label="Antal flasker"><button data-a="qp" aria-label="Flere">+</button></div><div class="row2"><button class="btn pri" data-a="doMove">${out?'Tag ud':'Sæt ind'}</button><button class="btn" data-a="open">Vis vinen</button></div>${!out&&lastLabel?'<div class="row2"><button class="btn" data-a="newyear">Det er en anden årgang</button><button class="btn" data-a="newlabel">Det er en anden vin</button></div>':''}`,{view:'move',id:w.id,code,label:lastLabel});
+  open(`${head(esc(w.navn),esc(label(w)))}${readBy()}${thumb(w,'bigph')}<p>Der er <b>${esc(w.antal||0)}</b> flasker nu.</p><p class="note" style="margin:0">Hvor mange ${out?'tager du ud':'sætter du ind'}?</p><div class="step"><button data-a="qm" aria-label="Færre">−</button><input id="qn" type="number" inputmode="numeric" min="1" ${out?`max="${esc(w.antal||0)}"`:''} value="1" aria-label="Antal flasker"><button data-a="qp" aria-label="Flere">+</button></div><div class="row2"><button class="btn pri" data-a="doMove">${out?'Tag ud':'Sæt ind'}</button><button class="btn" data-a="open">Vis vinen</button></div>${!out&&lastLabel?'<div class="row2"><button class="btn" data-a="newyear">Det er en anden årgang</button><button class="btn" data-a="newlabel">Det er en anden vin</button></div>':''}`,{view:'move',id:w.id,code,label:lastLabel});
   fillPhotos($('#sheet'));
 }
 function pickList(ws,code,msg,keep,newBtn){
   if(!keep)ws=ws.sort((a,b)=>String(a.navn).localeCompare(b.navn,'da'));
-  open(`${head('Hvilken vin?')}<p class="note">${esc(msg)}</p><ul class="list">${ws.map(w=>`<li class="row" data-pick="${esc(w.id)}">${w.foto?thumb(w):`<span class="dot" style="background:${tcol(w.type)}"></span>`}<div class="t"><div class="n">${esc(w.navn)}</div><div class="m">${esc(label(w))}</div></div><div class="cnt">${esc(w.antal)}</div></li>`).join('')||'<li class="empty">Der er ingen flasker i kælderen.</li>'}</ul>${newBtn?'<div class="row2"><button class="btn pri" data-a="newlabel">Det er en ny vin</button></div>':''}`,{view:'pick',code,label:lastLabel});fillPhotos($('#sheet'));
+  open(`${head('Hvilken vin?')}${readBy()}<p class="note">${esc(msg)}</p><ul class="list">${ws.map(w=>`<li class="row" data-pick="${esc(w.id)}">${w.foto?thumb(w):`<span class="dot" style="background:${tcol(w.type)}"></span>`}<div class="t"><div class="n">${esc(w.navn)}</div><div class="m">${esc(label(w))}</div></div><div class="cnt">${esc(w.antal)}</div></li>`).join('')||'<li class="empty">Der er ingen flasker i kælderen.</li>'}</ul>${newBtn?'<div class="row2"><button class="btn pri" data-a="newlabel">Det er en ny vin</button></div>':''}`,{view:'pick',code,label:lastLabel});fillPhotos($('#sheet'));
 }
 
 /* ---------- hændelser ---------- */
@@ -651,7 +670,7 @@ $('#sheet').addEventListener('click',e=>{
   if(a==='open'&&w)return showDetail(w);
   if(a==='doMove'&&w){let n=parseInt($('#qn').value);if(!(n>0))return toast('Skriv et antal');if(mode==='ud'&&n>(w.antal||0))n=w.antal||0;if(!n)return toast('Der er ingen flasker tilbage');
     if(cur.code&&!w.stregkode)w.stregkode=cur.code;
-    const L=cur.label;if(L&&L.ord)w.ord=[...new Set([...String(w.ord||'').split(' '),...L.ord.split(' ')].filter(Boolean))].slice(-60).join(' ');if(L&&!w.sig)w.sig=L.sig;if(L&&!w.foto){if(lastPhoto){w.foto=1;const c=lastPhoto,id=w.id;makeThumb(c).then(b=>b&&putPhoto(id,b)).then(()=>{delete photoUrls[id];render()})}}
+    const L=cur.label;if(L&&L.ord&&!L.ai)w.ord=[...new Set([...String(w.ord||'').split(' '),...L.ord.split(' ')].filter(Boolean))].slice(-60).join(' ');if(L&&!w.sig)w.sig=L.sig;if(L&&!w.foto){if(lastPhoto){w.foto=1;const c=lastPhoto,id=w.id;makeThumb(c).then(b=>b&&putPhoto(id,b)).then(()=>{delete photoUrls[id];render()})}}
     change(w,(mode==='ud'?-1:1)*n);return close()}
   if(a==='newyear'&&w)return newFromLabel(cur.label,w);
   if(a==='newlabel')return newFromLabel(cur.label);

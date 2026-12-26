@@ -6,9 +6,9 @@
 // Fotoet gemmes ikke her. Det sendes til Claude, og svaret sendes tilbage til appen.
 
 const ORIGIN_DEFAULT = 'https://linett-git.github.io';
-const PROMPT = `Du ser et foto af en vinetiket (forside eller bagside). Læs kun det, der står på etiketten.
+const PROMPT = `Du ser et foto af en vinetiket (forside eller bagside). Læs kun etiketten på den forreste flaske i midten af billedet. Ignorer andre flasker i baggrunden eller i siderne.
 Svar KUN med JSON med disse felter. Brug tom streng, hvis du ikke er sikker. Gæt aldrig.
-{"navn":"vinens navn eller cuvée","producent":"producent, domæne eller château","aargang":"årstal med 4 cifre","type":"rød|hvid|rosé|mousserende|dessert|hedvin","land":"land på dansk, fx Frankrig","region":"appellation eller område, fx Vacqueyras","druer":"druer adskilt af komma","ord":"de vigtigste ord på etiketten, adskilt af mellemrum"}
+{"navn":"vinens navn eller cuvée","producent":"producent, domæne eller château","aargang":"årstal med 4 cifre","type":"rød|hvid|rosé|mousserende|dessert|hedvin","land":"land på dansk, fx Frankrig","region":"appellation eller område, fx Vacqueyras","druer":"druer adskilt af komma","ord":"de vigtigste ord på netop denne etiket, adskilt af mellemrum"}
 Regler: Byen i aftapperens adresse er ikke regionen. Standardtekst som "mis en bouteille", "appellation contrôlée" og "non filtré" er aldrig navnet. Appellationen alene er ikke navnet. Har vinen ikke et særskilt navn, så brug producentens navn som navn. Skriv navne med almindelige store og små bogstaver.`;
 const FIELDS = ['navn', 'producent', 'aargang', 'type', 'land', 'region', 'druer', 'ord'];
 
