@@ -136,7 +136,7 @@ form.f input,form.f select,form.f textarea{min-height:46px;border:1px solid var(
       <p class="note" style="margin-top:0">Kælderen gemmes kun på denne telefon. Gem en sikkerhedskopi en gang imellem, fx i mail eller iCloud, så intet går tabt, hvis telefonen skiftes.</p>
       <div class="row2"><button class="btn" id="bExp">Gem sikkerhedskopi</button><button class="btn" id="bImp">Hent sikkerhedskopi</button></div>
     </div>
-    <p class="note" style="text-align:center">Version 11 (26. dec.)</p>
+    <p class="note" style="text-align:center">Version 12 (26. dec.)</p>
   </section>
   <section id="vS" class="hide">
     <div class="card"><h3>Slå en vin, drue eller et område op</h3>
@@ -535,7 +535,7 @@ async function offLookup(code){
 let lastPhoto=null,lastLabel=null;
 async function scan(file){
   const title=mode==='ind'?'Sæt flaske ind':'Tag flaske ud';
-  open(`${head(title)}${busy('Leder efter en stregkode…')}<div class="row2"><button class="btn" data-a="${mode==='ud'?'pickall':'manual'}">${mode==='ud'?'Vælg selv fra listen':'Udfyld selv'}</button></div>`,{view:'scan'});
+  open(`${head(title)}${aiOn()?'':'<p class="note" style="margin:0 0 8px;color:#8a1733"><b>Claude er slået fra.</b> Skriv koden under “Etiketlæsning med Claude” på forsiden for at slå den til.</p>'}${busy('Leder efter en stregkode…')}<div class="row2"><button class="btn" data-a="${mode==='ud'?'pickall':'manual'}">${mode==='ud'?'Vælg selv fra listen':'Udfyld selv'}</button></div>`,{view:'scan'});
   const me=cur;lastLabel=null;
   let c;try{c=await toCanvas(file)}catch(e){return codeFail()}
   lastPhoto=c;
@@ -568,7 +568,7 @@ async function scan(file){
 // Ny vin ud fra etiketten. base = en eksisterende vin, når det er en ny årgang af den.
 let lastOcrErr='';
 function dbgHtml(){const d=ocrDbg;if(!d)return'';
-  return`<details class="ocr" style="margin:8px 0"><summary class="note" style="cursor:pointer">Vis hvad appen læste (til fejlsøgning)</summary><div class="note" style="font-size:12px;line-height:1.4">Version 11 (26. dec.) · ${esc(navigator.userAgent.match(/(iPhone|iPad|Android|Mac|Windows)[^;)]*/)?.[0]||'')}<br>Foto: ${esc(d.photo)} · Etiket: ${esc(d.box||'')} · Tid: ${esc(Math.round((d.ms||0)/100)/10)} s${d.err?`<br><b>Fejl: ${esc(d.err)}</b>`:''}${d.img?`<br><img src="${d.img}" style="max-width:100%;margin:6px 0;border:1px solid #ccc">`:''}<br><b>Brugte linjer:</b> ${esc((d.lines||[]).join(' | ')||'ingen')}${d.passes.map((p,i)=>`<br><b>Gennemløb ${i+1}</b> (${esc(p.size)}, ${esc(p.ms)} ms): ${esc(p.raw.slice(0,25).join(' / ')||'ingen tekst')}`).join('')}</div></details>`}
+  return`<details class="ocr" style="margin:8px 0"><summary class="note" style="cursor:pointer">Vis hvad appen læste (til fejlsøgning)</summary><div class="note" style="font-size:12px;line-height:1.4">Version 12 (26. dec.) · ${esc(navigator.userAgent.match(/(iPhone|iPad|Android|Mac|Windows)[^;)]*/)?.[0]||'')}<br>Foto: ${esc(d.photo)} · Etiket: ${esc(d.box||'')} · Tid: ${esc(Math.round((d.ms||0)/100)/10)} s${d.err?`<br><b>Fejl: ${esc(d.err)}</b>`:''}${d.img?`<br><img src="${d.img}" style="max-width:100%;margin:6px 0;border:1px solid #ccc">`:''}<br><b>Brugte linjer:</b> ${esc((d.lines||[]).join(' | ')||'ingen')}${d.passes.map((p,i)=>`<br><b>Gennemløb ${i+1}</b> (${esc(p.size)}, ${esc(p.ms)} ms): ${esc(p.raw.slice(0,25).join(' / ')||'ingen tekst')}`).join('')}</div></details>`}
 function newFromLabel(g,base){
   g=g||{};const b=base||{};
   const f={navn:b.navn||g.navn||'',producent:b.producent||g.producent||'',region:b.region||g.region||'',land:b.land||g.land||'',druer:b.druer||g.druer||'',type:b.type||g.type||'rød',
@@ -707,6 +707,7 @@ $('#vS').onclick=e=>{const r=e.target.closest('[data-own]');if(r){e.preventDefau
 /* ---------- indstilling: Claude ---------- */
 function aiShow(){const c=aiCfg();$('#aiSt').textContent=aiOn()?'Slået til: Claude læser etiketten, når der er internet. Uden internet læser telefonen selv.':'Slået fra: telefonen læser selv etiketten. Skriv koden for at lade Claude læse den.';$('#aiUrl').value=c.url||'';$('#aiCode').value=c.code?'••••••••':''}
 $('#aiSave').onclick=()=>{const c=aiCfg(),code=$('#aiCode').value.trim(),url=$('#aiUrl').value.trim();if(code&&code!=='••••••••')c.code=code;c.url=url;localStorage.setItem(AIK,JSON.stringify(c));aiShow();toast(aiOn()?'Gemt. Claude læser nu etiketterne.':'Gemt')};
+$('#aiCode').addEventListener('change',()=>$('#aiSave').click());$('#aiUrl').addEventListener('change',()=>$('#aiSave').click());
 $('#aiOff').onclick=()=>{localStorage.removeItem(AIK);aiShow();toast('Slået fra')};
 aiShow();
 
