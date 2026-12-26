@@ -26,7 +26,12 @@
 .glasses button{background:none;border:0;padding:2px 3px;min-width:44px;min-height:48px;color:var(--mute);cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:10px}
 .glasses button[aria-pressed=true]{color:var(--wine)}
 @media(prefers-color-scheme:dark){.glasses button[aria-pressed=true]{color:var(--rose)}}
-.glasses button:active{background:var(--chip)}
+.glasses button:active{background:var(--chip)}.minrate{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 2px;color:var(--mute);font-size:14px}
+.minrate[hidden]{display:none}.minrate .mini{display:flex}
+.minrate .mini button{background:none;border:0;padding:0 1px;min-width:34px;min-height:40px;color:var(--mute);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.minrate .mini button[aria-pressed=true]{color:var(--wine)}
+.minrate .mini svg{width:24px;height:34px}
+@media(prefers-color-scheme:dark){.minrate .mini button[aria-pressed=true]{color:var(--rose)}}
 .linkbtn{background:none;border:0;padding:6px 2px;color:var(--wine);text-decoration:underline;font:inherit;cursor:pointer}
 @media(prefers-color-scheme:dark){.linkbtn{color:var(--rose)}}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
@@ -130,7 +135,8 @@ form.f input,form.f select,form.f textarea{min-height:46px;border:1px solid var(
 <input type="file" id="imp" accept="application/json,.json" class="hide">
 <main class="wrap">
   <section id="vK">
-    <div class="bar"><input class="search" id="q" type="search" placeholder="Søg efter navn, drue, land…" aria-label="Søg"><button class="btn" id="bNew">+ Tilføj uden skanning</button></div>
+    <div class="bar"><input class="search" id="q" type="search" placeholder="Søg efter navn, drue, land… eller fx 5 glas" aria-label="Søg"><button class="btn" id="bNew">+ Tilføj uden skanning</button></div>
+    <div class="minrate" id="minrate" hidden></div>
     <div class="chips" id="chips"></div>
     <ul class="list" id="list"></ul>
     <div class="sec"><h2>Senest</h2><ul class="hist" id="recent"></ul></div>
@@ -145,7 +151,7 @@ form.f input,form.f select,form.f textarea{min-height:46px;border:1px solid var(
       <p class="note" style="margin-top:0">Kælderen gemmes kun på denne telefon. Gem en sikkerhedskopi en gang imellem, fx i mail eller iCloud, så intet går tabt, hvis telefonen skiftes.</p>
       <div class="row2"><button class="btn" id="bExp">Gem sikkerhedskopi</button><button class="btn" id="bImp">Hent sikkerhedskopi</button></div>
     </div>
-    <p class="note" style="text-align:center">Version 15 (26. dec.)</p>
+    <p class="note" style="text-align:center">Version 16 (26. dec.)</p>
   </section>
   <section id="vS" class="hide">
     <div class="card"><h3>Slå en vin, drue eller et område op</h3>
@@ -174,7 +180,7 @@ const fmtD=t=>new Date(t).toLocaleDateString('da-DK',{day:'numeric',month:'short
 const newId=()=>'v'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const norm=s=>' '+String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/æ/g,'ae').replace(/ø/g,'o').replace(/å/g,'a').replace(/[^a-z0-9]+/g,' ').trim()+' ';
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2800)}
-let wines=[],filter='alle',mode='ind',cur=null;
+let minGlas=0,wines=[],filter='alle',mode='ind',cur=null;
 
 /* ---------- lagring på telefonen ---------- */
 const LS='vinkaelder-v1';
@@ -255,11 +261,16 @@ function render(){
   drawRack();
   const present=['alle',...Object.keys(TYPES).filter(t=>wines.some(w=>w.type===t))];
   $('#chips').innerHTML=present.map(t=>`<button class="chip" data-t="${t}" aria-pressed="${filter===t}">${t==='alle'?'Alle':`<span class="dot" style="background:${tcol(t)}"></span>${t[0].toUpperCase()+t.slice(1)}`}</button>`).join('')+(wines.some(w=>!w.antal)?`<button class="chip" data-t="tomme" aria-pressed="${filter==='tomme'}">Drukket op</button>`:'');
-  const q=norm($('#q').value).trim();
+  // "5 glas" (også "min 5 glas", "5+ glas") i søgningen = mindst 5 glas. Et tal alene er stadig fx en årgang.
+  let raw=$('#q').value,qmin=0;raw=raw.replace(/\b(?:min(?:dst)?\.?\s*)?([1-6])\s*\+?\s*(?:vin)?glas\b/i,(m,d)=>{qmin=+d;return' '});
+  const q=norm(raw).trim(),words=q?q.split(' '):[],mn=Math.max(qmin,minGlas);
   let ws=wines.filter(w=>filter==='tomme'?!w.antal:(filter==='alle'||w.type===filter)&&w.antal>0);
-  if(q)ws=wines.filter(w=>norm([w.navn,w.producent,w.druer,w.land,w.region,w.aargang,w.placering].join(' ')).includes(q));
+  if(q)ws=wines.filter(w=>{const t=norm([w.navn,w.producent,w.druer,w.land,w.region,w.aargang,w.placering,w.type].join(' '));return words.every(x=>t.includes(x))});
+  if(mn)ws=(q?ws:wines.filter(w=>filter==='tomme'?!w.antal:(filter==='alle'||w.type===filter))).filter(w=>(+w.glas||0)>=mn);
+  const anyRated=wines.some(w=>+w.glas>0),mr=$('#minrate');mr.hidden=!anyRated&&!mn;
+  mr.innerHTML=`<span class="lbl">Mindst</span><span class="mini">${[1,2,3,4,5,6].map(i=>`<button type="button" data-min="${i}" aria-label="Mindst ${i} glas" aria-pressed="${i<=mn}">${GLASS(i<=mn,'m'+i)}</button>`).join('')}</span>${mn?`<span class="lbl">${mn} glas</span><button type="button" class="linkbtn" data-min="0">Ryd</button>`:'<span class="lbl">glas</span>'}`;
   ws.sort((a,b)=>(b.antal>0)-(a.antal>0)||String(a.navn).localeCompare(b.navn,'da'));
-  $('#list').innerHTML=ws.length?ws.map(w=>`<li class="row${w.antal?'':' zero'}" data-id="${esc(w.id)}" tabindex="0">${w.foto?thumb(w):`<span class="dot" style="background:${tcol(w.type)};width:16px;height:16px"></span>`}<div class="t"><div class="n">${esc(w.navn)}</div><div class="m">${esc(label(w))}</div></div><div class="cnt">${esc(w.antal||0)}<small>fl.</small></div></li>`).join(''):`<li class="empty">${wines.length?'Ingen vine passer til søgningen.':'Ingen vine endnu. Tryk på “Sæt flaske ind” og tag et billede af flasken.'}</li>`;fillPhotos($('#list'));
+  $('#list').innerHTML=ws.length?ws.map(w=>`<li class="row${w.antal?'':' zero'}" data-id="${esc(w.id)}" tabindex="0">${w.foto?thumb(w):`<span class="dot" style="background:${tcol(w.type)};width:16px;height:16px"></span>`}<div class="t"><div class="n">${esc(w.navn)}</div><div class="m">${esc(label(w))}</div></div><div class="cnt">${esc(w.antal||0)}<small>fl.</small></div></li>`).join(''):`<li class="empty">${mn&&!q?`Ingen vine har mindst ${mn} glas endnu. Tryk “Ryd” for at se alle.`:mn?`Ingen vine passer til søgningen med mindst ${mn} glas.`:wines.length?'Ingen vine passer til søgningen.':'Ingen vine endnu. Tryk på “Sæt flaske ind” og tag et billede af flasken.'}</li>`;fillPhotos($('#list'));
   const ev=wines.flatMap(w=>(w.hist||[]).map(h=>({...h,navn:w.navn}))).sort((a,b)=>b.t-a.t).slice(0,8);
   $('#recent').innerHTML=ev.length?ev.map(e=>`<li><span>${e.d>0?'Sat ind':'Taget'}: ${esc(e.navn)}${Math.abs(e.d)>1?` (${Math.abs(e.d)})`:''}</span><span class="d">${fmtD(e.t)}</span></li>`).join(''):'<li><span class="d">Intet endnu</span></li>';
   if(cur&&cur.view==='detail'){const w=wines.find(x=>x.id===cur.id);if(w)showDetail(w,true)}
@@ -588,7 +599,7 @@ async function scan(file){
 // Ny vin ud fra etiketten. base = en eksisterende vin, når det er en ny årgang af den.
 let lastOcrErr='';
 function dbgHtml(){const d=ocrDbg;if(!d)return'';
-  return`<details class="ocr" style="margin:8px 0"><summary class="note" style="cursor:pointer">Vis hvad appen læste (til fejlsøgning)</summary><div class="note" style="font-size:12px;line-height:1.4">Version 15 (26. dec.) · ${esc(navigator.userAgent.match(/(iPhone|iPad|Android|Mac|Windows)[^;)]*/)?.[0]||'')}<br>Foto: ${esc(d.photo)} · Etiket: ${esc(d.box||'')} · Tid: ${esc(Math.round((d.ms||0)/100)/10)} s${d.err?`<br><b>Fejl: ${esc(d.err)}</b>`:''}${d.img?`<br><img src="${d.img}" style="max-width:100%;margin:6px 0;border:1px solid #ccc">`:''}<br><b>Brugte linjer:</b> ${esc((d.lines||[]).join(' | ')||'ingen')}${d.passes.map((p,i)=>`<br><b>Gennemløb ${i+1}</b> (${esc(p.size)}, ${esc(p.ms)} ms): ${esc(p.raw.slice(0,25).join(' / ')||'ingen tekst')}`).join('')}</div></details>`}
+  return`<details class="ocr" style="margin:8px 0"><summary class="note" style="cursor:pointer">Vis hvad appen læste (til fejlsøgning)</summary><div class="note" style="font-size:12px;line-height:1.4">Version 16 (26. dec.) · ${esc(navigator.userAgent.match(/(iPhone|iPad|Android|Mac|Windows)[^;)]*/)?.[0]||'')}<br>Foto: ${esc(d.photo)} · Etiket: ${esc(d.box||'')} · Tid: ${esc(Math.round((d.ms||0)/100)/10)} s${d.err?`<br><b>Fejl: ${esc(d.err)}</b>`:''}${d.img?`<br><img src="${d.img}" style="max-width:100%;margin:6px 0;border:1px solid #ccc">`:''}<br><b>Brugte linjer:</b> ${esc((d.lines||[]).join(' | ')||'ingen')}${d.passes.map((p,i)=>`<br><b>Gennemløb ${i+1}</b> (${esc(p.size)}, ${esc(p.ms)} ms): ${esc(p.raw.slice(0,25).join(' / ')||'ingen tekst')}`).join('')}</div></details>`}
 function newFromLabel(g,base){
   g=g||{};const b=base||{};
   const f={navn:b.navn||g.navn||'',producent:b.producent||g.producent||'',region:b.region||g.region||'',land:b.land||g.land||'',druer:b.druer||g.druer||'',type:b.type||g.type||'rød',
@@ -654,6 +665,7 @@ $('#cam').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)r
   scan(f)};
 $('#bNew').onclick=()=>{lastPhoto=null;showForm({antal:1},'Ny vin')};
 $('#q').oninput=render;
+$('#minrate').addEventListener('click',e=>{const b=e.target.closest('[data-min]');if(!b)return;const n=+b.dataset.min;minGlas=n;if(!n)$('#q').value=$('#q').value.replace(/\b(?:min(?:dst)?\.?\s*)?[1-6]\s*\+?\s*(?:vin)?glas\b/i,'').trim();render()});
 $('#chips').onclick=e=>{const b=e.target.closest('.chip');if(b){filter=b.dataset.t;render()}};
 const openRow=e=>{const r=e.target.closest('[data-id]');if(r){const w=wines.find(x=>x.id===r.dataset.id);if(w)showDetail(w)}};
 $('#list').onclick=openRow;$('#list').onkeydown=e=>{if(e.key==='Enter')openRow(e)};
