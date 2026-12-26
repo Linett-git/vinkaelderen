@@ -131,12 +131,13 @@ form.f input,form.f select,form.f textarea{min-height:46px;border:1px solid var(
       <label class="note" for="aiCode">Kode</label><input id="aiCode" type="password" autocomplete="off" placeholder="Koden fra Linett" style="width:100%;margin:4px 0 8px">
       <details><summary class="note">Adresse (kun hvis Linett beder om det)</summary><input id="aiUrl" type="url" autocomplete="off" placeholder="https://…workers.dev" style="width:100%;margin:6px 0"></details>
       <div class="row2"><button class="btn" id="aiSave">Gem</button><button class="btn" id="aiOff">Slå fra</button></div>
+      <button class="btn" id="aiTest" style="width:100%;margin-top:8px">Test forbindelsen</button><p class="note" id="aiTestSt"></p>
     </div>
     <div class="sec"><h2>Sikkerhedskopi</h2>
       <p class="note" style="margin-top:0">Kælderen gemmes kun på denne telefon. Gem en sikkerhedskopi en gang imellem, fx i mail eller iCloud, så intet går tabt, hvis telefonen skiftes.</p>
       <div class="row2"><button class="btn" id="bExp">Gem sikkerhedskopi</button><button class="btn" id="bImp">Hent sikkerhedskopi</button></div>
     </div>
-    <p class="note" style="text-align:center">Version 12 (26. dec.)</p>
+    <p class="note" style="text-align:center">Version 13 (26. dec.)</p>
   </section>
   <section id="vS" class="hide">
     <div class="card"><h3>Slå en vin, drue eller et område op</h3>
@@ -432,7 +433,12 @@ async function readLabel(src){
 const AI_URL_DEFAULT='https://vinkaelder-claude.terapi.workers.dev';
 const AIK='vinkaelder-ai';
 const aiCfg=()=>{try{return JSON.parse(localStorage.getItem(AIK)||'{}')}catch(e){return{}}};
-const aiOn=()=>{const c=aiCfg();return!!((c.url||AI_URL_DEFAULT)&&c.code)};
+const aiOn=()=>{const c=aiCfg();return!!((c.url||AI_URL_DEFAULT)&&c.code&&c.ok!==false)};
+function aiWhy(e){const m=String(e&&e.message||e);
+  if(e&&e.code401)return'Koden er forkert. Skriv den igen under “Etiketlæsning med Claude” på forsiden';
+  if(e&&e.name==='AbortError')return'Claude svarede ikke inden for 30 sekunder';
+  if(e instanceof TypeError||/load failed|failed to fetch|networkerror/i.test(m))return'Appen kunne ikke få forbindelse til mellemstationen (tjek internettet)';
+  return'Claude kunne ikke læse etiketten: '+m.slice(0,100)}
 async function readAI(src){
   const c=aiCfg(),url=c.url||AI_URL_DEFAULT;if(!url||!c.code)return null;
   if(navigator.onLine===false)throw new Error('ingen internetforbindelse');
@@ -446,7 +452,9 @@ async function readAI(src){
   const codes=[...new Set([String(c.code).trim(),String(c.code).replace(/\s+/g,'').toLowerCase()])];let r;
   try{for(const code of codes){r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:img,code}),signal:ctl.signal});if(r.status!==401)break}}finally{clearTimeout(to)}
   const j=await r.json().catch(()=>({}));
+  if(r.status===401){const e=new Error('Koden er forkert');e.code401=1;throw e}
   if(!r.ok)throw new Error(j.error||('svar '+r.status));
+  if(!j||typeof j!=='object'||j.error)throw new Error((j&&j.error)||'tomt svar');
   return aiToLabel(j,src);
 }
 const TYPESET=['rød','hvid','rosé','mousserende','dessert','hedvin'];
@@ -463,7 +471,7 @@ function aiToLabel(j,src){
 // Prøver Claude først; uden net eller ved fejl bruges telefonens egen tekstlæsning.
 async function readAny(src){
   let aiErr='';
-  if(aiOn()){try{if(ocrMsg)ocrMsg('Claude læser etiketten…');ocrDbg={photo:src.width+'×'+src.height,passes:[],t0:Date.now(),box:'Claude'};const g=await readAI(src);if(g){ocrDbg.lines=['navn: '+g.navn,'producent: '+g.producent,'årgang: '+g.aargang,'område: '+g.region,'druer: '+g.druer];ocrDbg.ms=Date.now()-ocrDbg.t0}if(g&&(g.navn||g.producent||g.region))return{g,err:''};aiErr='Claude kunne ikke læse etiketten'}catch(e){aiErr='Claude kunne ikke nås ('+String(e&&e.message||e).slice(0,80)+')'}}
+  if(aiOn()){try{if(ocrMsg)ocrMsg('Claude læser etiketten…');ocrDbg={photo:src.width+'×'+src.height,passes:[],t0:Date.now(),box:'Claude'};const g=await readAI(src);if(g){ocrDbg.lines=['navn: '+g.navn,'producent: '+g.producent,'årgang: '+g.aargang,'område: '+g.region,'druer: '+g.druer];ocrDbg.ms=Date.now()-ocrDbg.t0}if(g&&(g.navn||g.producent||g.region))return{g,err:''};aiErr='Claude kunne ikke læse etiketten'}catch(e){aiErr=aiWhy(e);if(e&&e.code401){const c=aiCfg();c.ok=false;localStorage.setItem(AIK,JSON.stringify(c));try{aiShow()}catch(_){}}}}
   try{const g=interpret(await readLabel(src));if(aiErr)g.aiErr=aiErr;return{g,err:''}}catch(e){const err=String(e&&e.message||e).slice(0,120);if(ocrDbg)ocrDbg.err=err;return{g:null,err:(aiErr?aiErr+'. ':'')+err}}
 }
 
@@ -535,7 +543,7 @@ async function offLookup(code){
 let lastPhoto=null,lastLabel=null;
 async function scan(file){
   const title=mode==='ind'?'Sæt flaske ind':'Tag flaske ud';
-  open(`${head(title)}${aiOn()?'':'<p class="note" style="margin:0 0 8px;color:#8a1733"><b>Claude er slået fra.</b> Skriv koden under “Etiketlæsning med Claude” på forsiden for at slå den til.</p>'}${busy('Leder efter en stregkode…')}<div class="row2"><button class="btn" data-a="${mode==='ud'?'pickall':'manual'}">${mode==='ud'?'Vælg selv fra listen':'Udfyld selv'}</button></div>`,{view:'scan'});
+  open(`${head(title)}${aiOn()?'':`<p class="note" style="margin:0 0 8px;color:#8a1733"><b>${aiCfg().ok===false?'Koden til Claude er forkert.':'Claude er slået fra.'}</b> Skriv koden under “Etiketlæsning med Claude” på forsiden.</p>`}${busy('Leder efter en stregkode…')}<div class="row2"><button class="btn" data-a="${mode==='ud'?'pickall':'manual'}">${mode==='ud'?'Vælg selv fra listen':'Udfyld selv'}</button></div>`,{view:'scan'});
   const me=cur;lastLabel=null;
   let c;try{c=await toCanvas(file)}catch(e){return codeFail()}
   lastPhoto=c;
@@ -568,7 +576,7 @@ async function scan(file){
 // Ny vin ud fra etiketten. base = en eksisterende vin, når det er en ny årgang af den.
 let lastOcrErr='';
 function dbgHtml(){const d=ocrDbg;if(!d)return'';
-  return`<details class="ocr" style="margin:8px 0"><summary class="note" style="cursor:pointer">Vis hvad appen læste (til fejlsøgning)</summary><div class="note" style="font-size:12px;line-height:1.4">Version 12 (26. dec.) · ${esc(navigator.userAgent.match(/(iPhone|iPad|Android|Mac|Windows)[^;)]*/)?.[0]||'')}<br>Foto: ${esc(d.photo)} · Etiket: ${esc(d.box||'')} · Tid: ${esc(Math.round((d.ms||0)/100)/10)} s${d.err?`<br><b>Fejl: ${esc(d.err)}</b>`:''}${d.img?`<br><img src="${d.img}" style="max-width:100%;margin:6px 0;border:1px solid #ccc">`:''}<br><b>Brugte linjer:</b> ${esc((d.lines||[]).join(' | ')||'ingen')}${d.passes.map((p,i)=>`<br><b>Gennemløb ${i+1}</b> (${esc(p.size)}, ${esc(p.ms)} ms): ${esc(p.raw.slice(0,25).join(' / ')||'ingen tekst')}`).join('')}</div></details>`}
+  return`<details class="ocr" style="margin:8px 0"><summary class="note" style="cursor:pointer">Vis hvad appen læste (til fejlsøgning)</summary><div class="note" style="font-size:12px;line-height:1.4">Version 13 (26. dec.) · ${esc(navigator.userAgent.match(/(iPhone|iPad|Android|Mac|Windows)[^;)]*/)?.[0]||'')}<br>Foto: ${esc(d.photo)} · Etiket: ${esc(d.box||'')} · Tid: ${esc(Math.round((d.ms||0)/100)/10)} s${d.err?`<br><b>Fejl: ${esc(d.err)}</b>`:''}${d.img?`<br><img src="${d.img}" style="max-width:100%;margin:6px 0;border:1px solid #ccc">`:''}<br><b>Brugte linjer:</b> ${esc((d.lines||[]).join(' | ')||'ingen')}${d.passes.map((p,i)=>`<br><b>Gennemløb ${i+1}</b> (${esc(p.size)}, ${esc(p.ms)} ms): ${esc(p.raw.slice(0,25).join(' / ')||'ingen tekst')}`).join('')}</div></details>`}
 function newFromLabel(g,base){
   g=g||{};const b=base||{};
   const f={navn:b.navn||g.navn||'',producent:b.producent||g.producent||'',region:b.region||g.region||'',land:b.land||g.land||'',druer:b.druer||g.druer||'',type:b.type||g.type||'rød',
@@ -705,9 +713,16 @@ $('#mGo').onclick=doPair;$('#mq').onkeydown=e=>{if(e.key==='Enter')doPair()};
 $('#vS').onclick=e=>{const r=e.target.closest('[data-own]');if(r){e.preventDefault();const w=wines.find(x=>x.id===r.dataset.own);if(w)showDetail(w)}};
 
 /* ---------- indstilling: Claude ---------- */
-function aiShow(){const c=aiCfg();$('#aiSt').textContent=aiOn()?'Slået til: Claude læser etiketten, når der er internet. Uden internet læser telefonen selv.':'Slået fra: telefonen læser selv etiketten. Skriv koden for at lade Claude læse den.';$('#aiUrl').value=c.url||'';$('#aiCode').value=c.code?'••••••••':''}
-$('#aiSave').onclick=()=>{const c=aiCfg(),code=$('#aiCode').value.trim(),url=$('#aiUrl').value.trim();if(code&&code!=='••••••••')c.code=code;c.url=url;localStorage.setItem(AIK,JSON.stringify(c));aiShow();toast(aiOn()?'Gemt. Claude læser nu etiketterne.':'Gemt')};
+function aiShow(){const c=aiCfg();$('#aiSt').innerHTML=!c.code?'Slået fra: telefonen læser selv etiketten. Skriv koden for at lade Claude læse den.':c.ok===true?'<b>Slået til</b>: Claude læser etiketten, når der er internet. Uden internet læser telefonen selv.':c.ok===false?'<b style="color:#8a1733">Koden er forkert.</b> Skriv den igen og tryk Gem.':'Koden er gemt, men ikke testet endnu. Tryk “Test forbindelsen”, når der er internet.';$('#aiUrl').value=c.url||'';$('#aiCode').value=c.code?'••••••••':''}
+async function aiCheck(){const st=$('#aiTestSt'),c0=aiCfg();if(!c0.code){st.textContent='Skriv koden først og tryk Gem.';return}st.textContent='Tester koden…';
+  const set=ok=>{const c=aiCfg();c.ok=ok;localStorage.setItem(AIK,JSON.stringify(c));aiShow()};
+  const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,64,64);
+  const save=aiCfg();save.ok=undefined;localStorage.setItem(AIK,JSON.stringify(save));
+  try{await readAI(c);set(true);st.textContent='Forbindelsen virker: koden og nøglen er i orden.'}
+  catch(e){if(e&&e.code401){set(false);st.textContent='Koden er forkert.';return}const w=aiWhy(e);if(/kunne ikke læse noget|svarede ikke med felter/.test(w)){set(true);st.textContent='Forbindelsen virker: koden og nøglen er i orden.'}else{aiShow();st.textContent=w}}}
+$('#aiSave').onclick=()=>{const c=aiCfg(),code=$('#aiCode').value.trim(),url=$('#aiUrl').value.trim();if(code&&code!=='••••••••'){c.code=code;delete c.ok}c.url=url;localStorage.setItem(AIK,JSON.stringify(c));aiShow();if(c.code)aiCheck()};
 $('#aiCode').addEventListener('change',()=>$('#aiSave').click());$('#aiUrl').addEventListener('change',()=>$('#aiSave').click());
+$('#aiTest').onclick=aiCheck;
 $('#aiOff').onclick=()=>{localStorage.removeItem(AIK);aiShow();toast('Slået fra')};
 aiShow();
 
