@@ -152,7 +152,7 @@ form.f input,form.f select,form.f textarea{min-height:46px;border:1px solid var(
       <p class="note" style="margin-top:0">Kælderen gemmes kun på denne telefon. Gem en sikkerhedskopi en gang imellem, fx i mail eller iCloud, så intet går tabt, hvis telefonen skiftes.</p>
       <div class="row2"><button class="btn" id="bExp">Gem sikkerhedskopi</button><button class="btn" id="bImp">Hent sikkerhedskopi</button></div>
     </div>
-    <p class="note" style="text-align:center">Version 18 (26. dec.)</p>
+    <p class="note" style="text-align:center">Version 19 (28. dec.)</p>
   </section>
   <section id="vS" class="hide">
     <div class="card"><h3>Slå en vin, drue eller et område op</h3>
@@ -272,7 +272,7 @@ function render(){
   if(plo!=null&&phi!=null&&plo>phi)[plo,phi]=[phi,plo];
   const pOn=plo!=null||phi!=null,pTxt=!pOn?'':plo!=null&&phi!=null?(plo===phi?`pris ${prisTxt(plo)} kr.`:`pris ${prisTxt(plo)}-${prisTxt(phi)} kr.`):plo!=null?`pris mindst ${prisTxt(plo)} kr.`:`pris højst ${prisTxt(phi)} kr.`;
   const q=norm(raw).trim(),words=q?q.split(' '):[],mn=Math.max(qmin,minGlas);
-  let ws=wines.filter(w=>filter==='tomme'?!w.antal:(filter==='alle'||w.type===filter)&&w.antal>0);
+  let ws=wines.filter(w=>filter==='tomme'?!w.antal:(filter==='alle'||w.type===filter));
   if(q)ws=wines.filter(w=>{const t=norm([w.navn,w.producent,w.druer,w.land,w.region,w.aargang,w.placering,w.type].join(' '));return words.every(x=>t.includes(x))});
   if((mn||pOn)&&!q)ws=wines.filter(w=>filter==='tomme'?!w.antal:(filter==='alle'||w.type===filter));
   if(mn)ws=ws.filter(w=>(+w.glas||0)>=mn);
@@ -301,7 +301,7 @@ const GLASS=(on,i)=>`<svg viewBox="0 0 32 44" width="34" height="46" aria-hidden
 function rateHtml(w){const n=+w.glas||0;return`<div class="rate" role="group" aria-label="Din bedømmelse"><div class="glasses">${[1,2,3,4,5,6].map(i=>`<button type="button" data-rate="${i}" aria-label="${i} glas" aria-pressed="${i<=n}">${GLASS(i<=n,i)}</button>`).join('')}</div><p class="note" style="margin:2px 0 0;text-align:center">${n?`Din bedømmelse: ${n} af 6 glas · <button type="button" class="linkbtn" data-rate="0">Fjern bedømmelse</button>`:'Ikke bedømt endnu. Tryk på et glas for at give din bedømmelse.'}</p></div>`}
 function showDetail(w,keep){
   const y=keep?$('#sheet').scrollTop:0;
-  open(`${head(esc(w.navn),esc(label(w)))}${thumb(w,'bigph')}<div class="step"><button data-a="minus" aria-label="Tag en flaske">−</button><output>${esc(w.antal||0)}</output><button data-a="plus" aria-label="Sæt en flaske ind">+</button></div><p class="note" style="text-align:center;margin-top:-6px">flasker i kælderen</p>${rateHtml(w)}${facts(w)}${w.note?`<p>${esc(w.note)}</p>`:''}${guideHtml(w)}${(w.hist||[]).length?`<h4 style="margin:18px 0 0;font-size:14px;color:var(--mute)">Historik</h4><ul class="hist">${w.hist.slice(0,10).map(h=>`<li><span>${h.d>0?'Sat ind':'Taget'} ${Math.abs(h.d)}</span><span class="d">${fmtD(h.t)}</span></li>`).join('')}</ul>`:''}<div class="row2"><button class="btn" data-a="edit">Ret oplysninger</button><button class="btn" data-a="photo">${w.foto?'Nyt billede af etiketten':'Tilføj billede af etiketten'}</button><button class="btn del" data-a="askdel">Slet vinen</button></div>`,{view:'detail',id:w.id});
+  open(`${head(esc(w.navn),esc(label(w)))}${thumb(w,'bigph')}<div class="step"><button data-a="minus" aria-label="Tag en flaske">−</button><output>${esc(w.antal||0)}</output><button data-a="plus" aria-label="Sæt en flaske ind">+</button></div><p class="note" style="text-align:center;margin-top:-6px">flasker i kælderen</p>${rateHtml(w)}${facts(w)}${w.note?`<p>${esc(w.note)}</p>`:''}${guideHtml(w)}${(w.hist||[]).length?`<h4 style="margin:18px 0 0;font-size:14px;color:var(--mute)">Historik</h4><ul class="hist">${w.hist.slice(0,10).map(h=>`<li><span>${h.d>0?'Sat ind':'Taget'} ${Math.abs(h.d)}</span><span class="d">${fmtD(h.t)}</span></li>`).join('')}</ul>`:''}<div class="row2"><button class="btn" data-a="edit">Ret oplysninger</button><button class="btn" data-a="photo">${w.foto?'Nyt billede af etiketten':'Tilføj billede af etiketten'}</button><button class="btn del" data-a="askdel">Slet vinen helt</button></div>`,{view:'detail',id:w.id});
   fillPhotos($('#sheet'));$('#sheet').scrollTop=y;
 }
 function showForm(w,title,extra){
@@ -613,7 +613,7 @@ async function scan(file){
 // Ny vin ud fra etiketten. base = en eksisterende vin, når det er en ny årgang af den.
 let lastOcrErr='';
 function dbgHtml(){const d=ocrDbg;if(!d)return'';
-  return`<details class="ocr" style="margin:8px 0"><summary class="note" style="cursor:pointer">Vis hvad appen læste (til fejlsøgning)</summary><div class="note" style="font-size:12px;line-height:1.4">Version 18 (26. dec.) · ${esc(navigator.userAgent.match(/(iPhone|iPad|Android|Mac|Windows)[^;)]*/)?.[0]||'')}<br>Foto: ${esc(d.photo)} · Etiket: ${esc(d.box||'')} · Tid: ${esc(Math.round((d.ms||0)/100)/10)} s${d.err?`<br><b>Fejl: ${esc(d.err)}</b>`:''}${d.img?`<br><img src="${d.img}" style="max-width:100%;margin:6px 0;border:1px solid #ccc">`:''}<br><b>Brugte linjer:</b> ${esc((d.lines||[]).join(' | ')||'ingen')}${d.passes.map((p,i)=>`<br><b>Gennemløb ${i+1}</b> (${esc(p.size)}, ${esc(p.ms)} ms): ${esc(p.raw.slice(0,25).join(' / ')||'ingen tekst')}`).join('')}</div></details>`}
+  return`<details class="ocr" style="margin:8px 0"><summary class="note" style="cursor:pointer">Vis hvad appen læste (til fejlsøgning)</summary><div class="note" style="font-size:12px;line-height:1.4">Version 19 (28. dec.) · ${esc(navigator.userAgent.match(/(iPhone|iPad|Android|Mac|Windows)[^;)]*/)?.[0]||'')}<br>Foto: ${esc(d.photo)} · Etiket: ${esc(d.box||'')} · Tid: ${esc(Math.round((d.ms||0)/100)/10)} s${d.err?`<br><b>Fejl: ${esc(d.err)}</b>`:''}${d.img?`<br><img src="${d.img}" style="max-width:100%;margin:6px 0;border:1px solid #ccc">`:''}<br><b>Brugte linjer:</b> ${esc((d.lines||[]).join(' | ')||'ingen')}${d.passes.map((p,i)=>`<br><b>Gennemløb ${i+1}</b> (${esc(p.size)}, ${esc(p.ms)} ms): ${esc(p.raw.slice(0,25).join(' / ')||'ingen tekst')}`).join('')}</div></details>`}
 function newFromLabel(g,base){
   g=g||{};const b=base||{};
   const f={navn:b.navn||g.navn||'',producent:b.producent||g.producent||'',region:b.region||g.region||'',land:b.land||g.land||'',druer:b.druer||g.druer||'',type:b.type||g.type||'rød',
@@ -727,7 +727,8 @@ $('#sheet').addEventListener('click',e=>{
   if(a==='havepick')return pickList(rankLabel(cur.label||{ord:''},false).map(r=>r.w),null,'Tryk på vinen. Næste gang genkender appen den lettere.',true);
   if(a==='back'){photoFor='back';return $('#cam').click()}
   if(a==='edit'&&w)return showForm(w,'Ret vinen');
-  if(a==='askdel'){b.outerHTML=`<button class="btn del" data-a="del">Ja, slet ${esc(w.navn)}</button>`;return}
+  if(a==='askdel'){b.outerHTML=`<p class="note" style="margin:4px 0">Vinen, dens billede og historik slettes fra telefonen. Det kan ikke fortrydes. Er der 0 flasker, kan du i stedet lade den stå på listen.</p><button class="btn" data-a="nodel">Nej, behold den</button><button class="btn del" data-a="del">Ja, slet ${esc(w.navn)} for altid</button>`;return}
+  if(a==='nodel'&&w)return showDetail(w,true);
   if(a==='del'&&w){removeWine(w.id);delPhoto(w.id);toast('Slettet');return close()}
   if(a==='retry'){close();return $('#cam').click()}
   if(a==='manual')return showForm({antal:1,_foto:lastPhoto?1:0},'Ny vin');
